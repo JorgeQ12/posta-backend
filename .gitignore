@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/.vs/
+**/.idea/
+**/*.user
+.env
+.local/
+**/appsettings.Local.json
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.crt
+**/artifacts/
+*.log

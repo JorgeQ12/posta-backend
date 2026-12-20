@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>DOTNET_Admision_Envios.Api-b61b03ae-1e6a-44f9-8238-65031157bff5</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DOTNET_Admision_Envios.Aplicacion/DOTNET_Admision_Envios.Aplicacion.csproj" />
+    <ProjectReference Include="../DOTNET_Admision_Envios.Persistencia/DOTNET_Admision_Envios.Persistencia.csproj" />
+    <ProjectReference Include="../DOTNET_Admision_Envios.Integracion/DOTNET_Admision_Envios.Integracion.csproj" />
+    <PackageReference Include="Carter" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.8" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.1.7" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.8" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

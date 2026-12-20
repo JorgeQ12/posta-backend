@@ -1,0 +1,14 @@
+**
+!DOTNET_*_MS/
+!DOTNET_*_MS/**/
+!DOTNET_*_MS/**/*.cs
+!DOTNET_*_MS/**/*.csproj
+!DOTNET_*_MS/*.Api/appsettings.json
+!DOTNET_*_MS/*.Api/wwwroot/openapi.yaml
+**/bin/
+**/obj/
+**/.vs/
+**/Pruebas/
+**/TestResults/
+!Entorno/Inicializar.sql
+!Entorno/Render/iniciar.sh

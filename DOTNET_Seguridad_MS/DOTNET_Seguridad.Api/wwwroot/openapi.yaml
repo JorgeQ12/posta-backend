@@ -1,0 +1,236 @@
+openapi: 3.0.3
+info:
+  title: Seguridad
+  version: 1.0.0
+  description: Inicio, consulta y cierre de la sesión del operador. Utiliza la sesión del navegador en el mismo origen HTTPS.
+security:
+- CookieSesion: []
+tags:
+- name: Seguridad
+  description: Inicio, consulta y cierre de la sesión del operador.
+paths:
+  /api/v1/sesion:
+    post:
+      tags:
+      - Seguridad
+      operationId: IniciarSesion
+      summary: Iniciar sesión
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/OrigenNavegador'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - usuario
+              - clave
+              properties:
+                usuario:
+                  type: string
+                  minLength: 1
+                clave:
+                  type: string
+                  minLength: 1
+                  format: password
+                  writeOnly: true
+      responses:
+        '200':
+          description: Sesión iniciada. El navegador recibe el JWT en una cookie exclusiva de este host.
+          headers:
+            Set-Cookie:
+              required: true
+              description: Cookie de sesión sin atributo Domain.
+              schema:
+                type: string
+              example: __Host-sesion=<JWT>; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sesion'
+        '400':
+          $ref: '#/components/responses/DatosInvalidos'
+        '401':
+          description: Las credenciales son incorrectas.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                title: Acceso denegado
+                status: 401
+                detail: Revisa tu usuario y contraseña.
+        '403':
+          $ref: '#/components/responses/OrigenInvalido'
+        '415':
+          $ref: '#/components/responses/FormatoNoAdmitido'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+    get:
+      tags:
+      - Seguridad
+      operationId: ConsultarSesion
+      summary: Consultar la sesión del operador
+      responses:
+        '200':
+          description: Usuario, vencimiento, rol y permisos de la sesión actual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sesion'
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+    delete:
+      tags:
+      - Seguridad
+      operationId: CerrarSesion
+      summary: Cerrar la sesión en este navegador
+      description: El cierre borra la cookie local. El JWT conserva su validez hasta su vencimiento y las demás sesiones siguen
+        activas.
+      parameters:
+      - $ref: '#/components/parameters/OrigenNavegador'
+      responses:
+        '204':
+          description: El navegador recibe la instrucción de eliminar la cookie.
+          headers:
+            Set-Cookie:
+              required: true
+              description: Elimina la cookie en el mismo host y la misma ruta.
+              schema:
+                type: string
+              example: __Host-sesion=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/OrigenInvalido'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+components:
+  securitySchemes:
+    CookieSesion:
+      type: apiKey
+      in: cookie
+      name: __Host-sesion
+      description: El navegador envía el JWT en la cookie HttpOnly, Secure, SameSite=Strict, con Path=/ y sin Domain.
+  parameters:
+    OrigenNavegador:
+      name: Origin
+      in: header
+      required: true
+      description: Debe coincidir exactamente con el origen HTTPS configurado para la aplicación.
+      schema:
+        type: string
+        format: uri
+  schemas:
+    Sesion:
+      type: object
+      additionalProperties: false
+      required:
+      - usuario
+      - expiraEnUtc
+      - rol
+      - permisos
+      properties:
+        usuario:
+          type: string
+        expiraEnUtc:
+          type: string
+          format: date-time
+        rol:
+          type: string
+          enum: [Operador, Consulta]
+        permisos:
+          type: array
+          uniqueItems: true
+          description: Solo el rol Operador puede registrar envíos.
+          items:
+            type: string
+            enum: [envios.leer, ventas.leer, tarifas.leer, envios.registrar]
+      example:
+        usuario: operador
+        expiraEnUtc: '2026-12-20T19:00:00Z'
+        rol: Operador
+        permisos: [envios.leer, ventas.leer, tarifas.leer, envios.registrar]
+    Problema:
+      type: object
+      description: Respuesta ProblemDetails. La interfaz puede mostrar detail y, si existen, los mensajes por campo.
+      required:
+      - title
+      - status
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+  responses:
+    DatosInvalidos:
+      description: Hay errores de formato, datos inválidos o credenciales simultáneas en la cotización.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Datos incorrectos
+            status: 400
+            detail: Revisa los datos e inténtalo de nuevo.
+            errors:
+              solicitud:
+              - Falta un dato obligatorio o el formato es incorrecto.
+    OrigenInvalido:
+      description: El origen del navegador falta o difiere del configurado, o la sesión carece de permiso para esta operación.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Origen rechazado
+            status: 403
+            detail: Accede desde la aplicación autorizada.
+    FormatoNoAdmitido:
+      description: La solicitud debe indicar application/json como tipo de contenido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Formato no admitido
+            status: 415
+            detail: Envía los datos en formato JSON.
+    ErrorInterno:
+      description: Falló la operación por un error inesperado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Error interno
+            status: 500
+            detail: No se pudo completar la operación. Inténtalo más tarde.
+    SesionInvalida:
+      description: Falta el JWT, es inválido o ha vencido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Sesión no válida
+            status: 401
+            detail: Inicia sesión para continuar.

@@ -1,0 +1,95 @@
+name: admision-envios
+
+x-conexion: &conexion
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_HTTP_PORTS: ""
+  Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+  ASPNETCORE_URLS: https://+:8443
+  ASPNETCORE_Kestrel__Certificates__Default__Path: /run/secrets/local.crt
+  ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /run/secrets/local.key
+  Jwt__ClavePublica: /run/secrets/jwt.pub
+  OrigenPermitido: https://localhost:7443
+  SSL_CERT_FILE: /run/secrets/ca.crt
+
+x-api: &api
+  depends_on:
+    postgres:
+      condition: service_healthy
+  secrets: [local.crt, local.key, ca.crt, jwt.pub]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: admision_envios
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta Entorno/Preparar.ps1}
+      CLAVE_SEGURIDAD: ${CLAVE_SEGURIDAD:?}
+      CLAVE_ADMISION: ${CLAVE_ADMISION:?}
+      CLAVE_TARIFAS: ${CLAVE_TARIFAS:?}
+      CLAVE_LECTURA_SEGURIDAD: ${CLAVE_LECTURA_SEGURIDAD:?Ejecuta Entorno/Preparar.ps1}
+      CLAVE_LECTURA_ADMISION: ${CLAVE_LECTURA_ADMISION:?Ejecuta Entorno/Preparar.ps1}
+      CLAVE_LECTURA_TARIFAS: ${CLAVE_LECTURA_TARIFAS:?Ejecuta Entorno/Preparar.ps1}
+    ports: ["127.0.0.1:5449:5432"]
+    volumes:
+      - datos:/var/lib/postgresql/data
+      - ./Entorno/Inicializar.sql:/docker-entrypoint-initdb.d/01-esquemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d admision_envios"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  seguridad:
+    <<: *api
+    build: ./DOTNET_Seguridad_MS
+    secrets: [local.crt, local.key, ca.crt, jwt.pub, jwt.key]
+    environment:
+      <<: *conexion
+      ConnectionStrings__Lectura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_seguridad;Password=${CLAVE_LECTURA_SEGURIDAD:?}
+      ConnectionStrings__Escritura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_seguridad;Password=${CLAVE_SEGURIDAD:?}
+      Jwt__ClavePrivada: /run/secrets/jwt.key
+      Operador__Usuario: operador
+      Operador__Clave: ${CLAVE_OPERADOR:?}
+      Consulta__Usuario: ${CLAVE_CONSULTA:+consulta}
+      Consulta__Clave: ${CLAVE_CONSULTA:-}
+
+  admision:
+    <<: *api
+    build: ./DOTNET_Admision_Envios_MS
+    environment:
+      <<: *conexion
+      ConnectionStrings__Lectura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_admision;Password=${CLAVE_LECTURA_ADMISION:?}
+      ConnectionStrings__Escritura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_admision;Password=${CLAVE_ADMISION:?}
+      Tarifas__Url: https://tarifas:8443/
+
+  tarifas:
+    <<: *api
+    build: ./DOTNET_Tarifas_Envios_MS
+    environment:
+      <<: *conexion
+      ConnectionStrings__Lectura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_tarifas;Password=${CLAVE_LECTURA_TARIFAS:?}
+      ConnectionStrings__Escritura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_tarifas;Password=${CLAVE_TARIFAS:?}
+
+  web:
+    image: nginx:alpine
+    depends_on: [seguridad, admision, tarifas]
+    ports: ["127.0.0.1:7443:443"]
+    volumes:
+      - ./Entorno/servicios.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./Documentacion/Api.openapi.yaml:/contrato/openapi.yaml:ro
+    secrets: [local.crt, local.key, ca.crt]
+
+volumes:
+  datos:
+
+secrets:
+  local.crt:
+    file: ./.local/local.crt
+  local.key:
+    file: ./.local/local.key
+  ca.crt:
+    file: ./.local/ca.crt
+  jwt.pub:
+    file: ./.local/jwt.pub
+  jwt.key:
+    file: ./.local/jwt.key

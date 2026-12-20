@@ -1,0 +1,15 @@
+namespace DOTNET_Tarifas_Envios.Api.Configuracion;
+
+internal static class DocumentacionApi
+{
+    public static void UsarDocumentacionApi(this WebApplication app)
+    {
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwaggerUI(opciones => opciones.SwaggerEndpoint("/openapi.yaml", "Tarifas"));
+            app.MapGet("/openapi.yaml", () => Results.File(
+                    Path.Combine(app.Environment.ContentRootPath, "wwwroot", "openapi.yaml"), "application/yaml"))
+                .AllowAnonymous().ExcludeFromDescription();
+        }
+    }
+}

@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="DOTNET_Seguridad.Api/DOTNET_Seguridad.Api.csproj" />
+  <Project Path="DOTNET_Seguridad.Dominio/DOTNET_Seguridad.Dominio.csproj" />
+  <Project Path="DOTNET_Seguridad.Aplicacion/DOTNET_Seguridad.Aplicacion.csproj" />
+  <Project Path="DOTNET_Seguridad.Persistencia/DOTNET_Seguridad.Persistencia.csproj" />
+  <Project Path="DOTNET_Seguridad.Autenticacion/DOTNET_Seguridad.Autenticacion.csproj" />
+  <Folder Name="/Pruebas/">
+    <Project Path="Pruebas/DOTNET_Seguridad.Pruebas.Unitarias/DOTNET_Seguridad.Pruebas.Unitarias.csproj" />
+    <Project Path="Pruebas/DOTNET_Seguridad.Pruebas.Integracion/DOTNET_Seguridad.Pruebas.Integracion.csproj" />
+  </Folder>
+</Solution>

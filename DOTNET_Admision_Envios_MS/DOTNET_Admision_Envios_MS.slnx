@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="DOTNET_Admision_Envios.Api/DOTNET_Admision_Envios.Api.csproj" />
+  <Folder Name="/Pruebas/">
+    <Project Path="Pruebas/DOTNET_Admision_Envios.Pruebas.Unitarias/DOTNET_Admision_Envios.Pruebas.Unitarias.csproj" />
+    <Project Path="Pruebas/DOTNET_Admision_Envios.Pruebas.Integracion/DOTNET_Admision_Envios.Pruebas.Integracion.csproj" />
+  </Folder>
+  <Project Path="DOTNET_Admision_Envios.Dominio/DOTNET_Admision_Envios.Dominio.csproj" />
+  <Project Path="DOTNET_Admision_Envios.Aplicacion/DOTNET_Admision_Envios.Aplicacion.csproj" />
+  <Project Path="DOTNET_Admision_Envios.Persistencia/DOTNET_Admision_Envios.Persistencia.csproj" />
+  <Project Path="DOTNET_Admision_Envios.Integracion/DOTNET_Admision_Envios.Integracion.csproj" />
+</Solution>

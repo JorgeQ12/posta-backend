@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Pruebas/">
+    <Project Path="Pruebas/DOTNET_Tarifas_Envios.Pruebas.Integracion/DOTNET_Tarifas_Envios.Pruebas.Integracion.csproj" />
+    <Project Path="Pruebas/DOTNET_Tarifas_Envios.Pruebas.Unitarias/DOTNET_Tarifas_Envios.Pruebas.Unitarias.csproj" />
+  </Folder>
+  <Project Path="DOTNET_Tarifas_Envios.Api/DOTNET_Tarifas_Envios.Api.csproj" />
+  <Project Path="DOTNET_Tarifas_Envios.Aplicacion/DOTNET_Tarifas_Envios.Aplicacion.csproj" />
+  <Project Path="DOTNET_Tarifas_Envios.Dominio/DOTNET_Tarifas_Envios.Dominio.csproj" />
+  <Project Path="DOTNET_Tarifas_Envios.Persistencia/DOTNET_Tarifas_Envios.Persistencia.csproj" />
+</Solution>

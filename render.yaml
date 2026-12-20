@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+databases:
+  - name: posta-datos
+    plan: free
+    region: virginia
+    postgresMajorVersion: "17"
+    databaseName: admision_envios
+    user: posta_admin
+    ipAllowList: []
+
+services:
+  - type: web
+    name: posta-seguridad
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Entorno/Render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /salud
+    buildFilter:
+      paths: ["DOTNET_Seguridad_MS/**", "Entorno/Render/**", "Entorno/Inicializar.sql"]
+    envVars:
+      - key: PROYECTO
+        value: DOTNET_Seguridad
+      - key: PGHOST
+        fromDatabase: { name: posta-datos, property: host }
+      - key: PGPORT
+        fromDatabase: { name: posta-datos, property: port }
+      - key: PGDATABASE
+        fromDatabase: { name: posta-datos, property: database }
+      - key: PGUSER
+        fromDatabase: { name: posta-datos, property: user }
+      - key: PGPASSWORD
+        fromDatabase: { name: posta-datos, property: password }
+      - key: OrigenPermitido
+        sync: false
+      - key: JWT_PRIVADA_B64
+        sync: false
+      - key: JWT_PUBLICA_B64
+        sync: false
+      - key: Operador__Usuario
+        value: operador
+      - key: Operador__Clave
+        generateValue: true
+      - key: Consulta__Usuario
+        value: consulta
+      - key: Consulta__Clave
+        generateValue: true
+      - key: CLAVE_SEGURIDAD
+        generateValue: true
+      - key: CLAVE_LECTURA_SEGURIDAD
+        generateValue: true
+      - key: CLAVE_TARIFAS
+        generateValue: true
+      - key: CLAVE_LECTURA_TARIFAS
+        generateValue: true
+      - key: CLAVE_ADMISION
+        generateValue: true
+      - key: CLAVE_LECTURA_ADMISION
+        generateValue: true
+
+  - type: web
+    name: posta-tarifas
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Entorno/Render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /salud
+    buildFilter:
+      paths: ["DOTNET_Tarifas_Envios_MS/**", "Entorno/Render/**", "Entorno/Inicializar.sql"]
+    envVars:
+      - key: PROYECTO
+        value: DOTNET_Tarifas_Envios
+      - key: PGHOST
+        fromDatabase: { name: posta-datos, property: host }
+      - key: PGPORT
+        fromDatabase: { name: posta-datos, property: port }
+      - key: PGDATABASE
+        fromDatabase: { name: posta-datos, property: database }
+      - key: OrigenPermitido
+        fromService: { type: web, name: posta-seguridad, envVarKey: OrigenPermitido }
+      - key: JWT_PUBLICA_B64
+        fromService: { type: web, name: posta-seguridad, envVarKey: JWT_PUBLICA_B64 }
+      - key: CLAVE_TARIFAS
+        fromService: { type: web, name: posta-seguridad, envVarKey: CLAVE_TARIFAS }
+      - key: CLAVE_LECTURA_TARIFAS
+        fromService: { type: web, name: posta-seguridad, envVarKey: CLAVE_LECTURA_TARIFAS }
+
+  - type: web
+    name: posta-admision
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Entorno/Render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /salud
+    buildFilter:
+      paths: ["DOTNET_Admision_Envios_MS/**", "Entorno/Render/**", "Entorno/Inicializar.sql"]
+    envVars:
+      - key: PROYECTO
+        value: DOTNET_Admision_Envios
+      - key: PGHOST
+        fromDatabase: { name: posta-datos, property: host }
+      - key: PGPORT
+        fromDatabase: { name: posta-datos, property: port }
+      - key: PGDATABASE
+        fromDatabase: { name: posta-datos, property: database }
+      - key: OrigenPermitido
+        fromService: { type: web, name: posta-seguridad, envVarKey: OrigenPermitido }
+      - key: JWT_PUBLICA_B64
+        fromService: { type: web, name: posta-seguridad, envVarKey: JWT_PUBLICA_B64 }
+      - key: CLAVE_ADMISION
+        fromService: { type: web, name: posta-seguridad, envVarKey: CLAVE_ADMISION }
+      - key: CLAVE_LECTURA_ADMISION
+        fromService: { type: web, name: posta-seguridad, envVarKey: CLAVE_LECTURA_ADMISION }
+      - key: Tarifas__Url
+        fromService: { type: web, name: posta-tarifas, envVarKey: RENDER_EXTERNAL_URL }
+      - key: Tarifas__TiempoEspera
+        value: "00:01:30"

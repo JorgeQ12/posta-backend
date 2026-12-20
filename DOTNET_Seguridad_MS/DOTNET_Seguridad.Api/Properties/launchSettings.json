@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "DOTNET_Seguridad.Api": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "swagger/index.html",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:62347;http://localhost:62348"
+    }
+  }
+}

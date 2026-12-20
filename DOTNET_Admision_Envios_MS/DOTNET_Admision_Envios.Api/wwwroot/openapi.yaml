@@ -1,0 +1,618 @@
+openapi: 3.0.3
+info:
+  title: Admisión
+  version: 1.0.0
+  description: Ciudades, registro de envíos, consulta de guías y reporte de ventas. Utiliza la sesión del navegador en el
+    mismo origen HTTPS.
+security:
+- CookieSesion: []
+tags:
+- name: Admisión
+  description: Ciudades, registro de envíos, consulta de guías y reporte de ventas.
+paths:
+  /api/v1/ciudades:
+    get:
+      tags:
+      - Admisión
+      operationId: ConsultarCiudades
+      x-permiso: envios.leer
+      summary: Listar ciudades de origen y destino
+      responses:
+        '200':
+          description: El listado incluye al menos las capitales de Colombia. El ejemplo muestra dos ciudades.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - idCiudad
+                  - nombre
+                  properties:
+                    idCiudad:
+                      type: string
+                    nombre:
+                      type: string
+              example:
+              - idCiudad: '11001'
+                nombre: Bogotá
+              - idCiudad: '05001'
+                nombre: Medellín
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+  /api/v1/envios:
+    post:
+      tags:
+      - Admisión
+      operationId: RegistrarEnvio
+      x-permiso: envios.registrar
+      summary: Confirmar la venta y obtener la guía
+      description: 'Admisión valida los datos de las dos personas y solicita una nueva cotización a Tarifas antes de abrir
+        la transacción.
+
+        Solo confirma la venta cuando el total calculado coincide con el que aceptó el cliente.
+
+        La guía y el cobro se guardan en la misma transacción que los datos nuevos de los clientes y el consecutivo.
+
+        La primera guía es la 1000001. Cada venta confirmada incrementa en uno el último número asignado.
+
+        '
+      parameters:
+      - $ref: '#/components/parameters/OrigenNavegador'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - remitente
+              - destinatario
+              - paquete
+              - totalAceptado
+              properties:
+                remitente:
+                  $ref: '#/components/schemas/Persona'
+                destinatario:
+                  $ref: '#/components/schemas/Persona'
+                paquete:
+                  $ref: '#/components/schemas/Paquete'
+                totalAceptado:
+                  type: number
+                  minimum: 0
+                  description: Total de la cotización que aceptó el cliente. Solo se usa para comparar.
+            example:
+              remitente:
+                tipoDocumento: CC
+                documento: '1000000001'
+                primerNombre: Ana
+                primerApellido: Díaz
+                telefono: '3000000001'
+                idCiudad: '11001'
+                direccion: 'Calle 10 # 15-20'
+              destinatario:
+                tipoDocumento: CC
+                documento: '1000000002'
+                primerNombre: Luis
+                primerApellido: Vega
+                telefono: '3000000002'
+                idCiudad: '05001'
+                direccion: 'Carrera 15 # 8-30'
+              paquete:
+                peso: 4
+                largo: 0.4
+                ancho: 0.3
+                alto: 0.2
+                valorDeclarado: 80000
+              totalAceptado: 54085.5
+      responses:
+        '201':
+          $ref: '#/components/responses/EnvioRegistrado'
+        '400':
+          $ref: '#/components/responses/DatosInvalidos'
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/OrigenInvalido'
+        '409':
+          description: El paquete sigue siendo admisible, pero el precio cambió. El operador debe confirmar el nuevo total
+            antes de volver a enviar la solicitud. No se registró la venta ni se consumió una guía.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Problema'
+                - type: object
+                  required:
+                  - cotizacion
+                  properties:
+                    cotizacion:
+                      $ref: '#/components/schemas/Cobro'
+              example:
+                title: Cambió el precio del envío
+                status: 409
+                detail: Confirma el nuevo valor con el cliente antes de registrar la venta.
+                cotizacion:
+                  volumen: 0.024
+                  flete: 50000
+                  tasaRecargo: 0.01
+                  recargo: 500
+                  subtotal: 50500
+                  porcentajeIva: 0.19
+                  iva: 9595
+                  total: 60095
+        '415':
+          $ref: '#/components/responses/FormatoNoAdmitido'
+        '422':
+          $ref: '#/components/responses/PaqueteNoAdmitido'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '503':
+          description: Tarifas no respondió. Admisión no registró la venta ni consumió el consecutivo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                title: Cotización no disponible
+                status: 503
+                detail: No se pudo confirmar el precio. Inténtalo más tarde.
+  /api/v1/envios/{numeroGuia}:
+    get:
+      tags:
+      - Admisión
+      operationId: ConsultarEnvio
+      x-permiso: envios.leer
+      summary: Recuperar los datos para imprimir la guía o la factura
+      description: Usa los datos de las personas y los importes originales de la venta. La factura siempre se emite a nombre
+        del remitente.
+      parameters:
+      - name: numeroGuia
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/NumeroGuia'
+      responses:
+        '200':
+          $ref: '#/components/responses/EnvioRegistrado'
+        '400':
+          $ref: '#/components/responses/DatosInvalidos'
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: No se encontró el envío.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                title: Guía no encontrada
+                status: 404
+                detail: Revisa el número de guía e inténtalo de nuevo.
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+  /api/v1/reportes/ventas:
+    get:
+      tags:
+      - Admisión
+      operationId: ConsultarVentas
+      x-permiso: ventas.leer
+      summary: Consultar las ventas por página
+      description: Las ventas se ordenan por número de guía de mayor a menor. Cada fila permite consultar el detalle para
+        reimprimir la guía y la factura.
+      parameters:
+      - name: pagina
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: tamano
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 20
+      responses:
+        '200':
+          description: Página de ventas. Si la página solicitada está vacía, ventas es una lista vacía.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - pagina
+                - tamano
+                - totalRegistros
+                - ventas
+                properties:
+                  pagina:
+                    type: integer
+                    minimum: 1
+                  tamano:
+                    type: integer
+                    minimum: 1
+                  totalRegistros:
+                    type: integer
+                    minimum: 0
+                  ventas:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Venta'
+              example:
+                pagina: 1
+                tamano: 20
+                totalRegistros: 1
+                ventas:
+                - numeroGuia: 1000001
+                  fechaCreacion: '2026-12-20T18:00:00Z'
+                  origen:
+                    ciudad: Bogotá
+                    direccion: 'Calle 10 # 15-20'
+                  destino:
+                    ciudad: Medellín
+                    direccion: 'Carrera 15 # 8-30'
+                  peso: 4
+                  valorDeclarado: 80000
+        '400':
+          $ref: '#/components/responses/DatosInvalidos'
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+components:
+  securitySchemes:
+    CookieSesion:
+      type: apiKey
+      in: cookie
+      name: __Host-sesion
+      description: El navegador envía el JWT en la cookie HttpOnly, Secure, SameSite=Strict, con Path=/ y sin Domain.
+  responses:
+    SesionInvalida:
+      description: Falta el JWT, es inválido o ha vencido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Sesión no válida
+            status: 401
+            detail: Inicia sesión para continuar.
+    SinPermiso:
+      description: El usuario inició sesión, pero carece de permiso para la operación.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Acceso restringido
+            status: 403
+            detail: Solicita acceso a esta operación.
+    ErrorInterno:
+      description: Falló la operación por un error inesperado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Error interno
+            status: 500
+            detail: No se pudo completar la operación. Inténtalo más tarde.
+    EnvioRegistrado:
+      description: Guía y cobro originales de la venta. El remitente es el titular de la factura.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envio'
+          example:
+            numeroGuia: 1000001
+            fechaCreacion: '2026-12-20T18:00:00Z'
+            remitente:
+              tipoDocumento: CC
+              documento: '1000000001'
+              primerNombre: Ana
+              primerApellido: Díaz
+              telefono: '3000000001'
+              idCiudad: '11001'
+              nombreCiudad: Bogotá
+              direccion: 'Calle 10 # 15-20'
+            destinatario:
+              tipoDocumento: CC
+              documento: '1000000002'
+              primerNombre: Luis
+              primerApellido: Vega
+              telefono: '3000000002'
+              idCiudad: '05001'
+              nombreCiudad: Medellín
+              direccion: 'Carrera 15 # 8-30'
+            paquete:
+              peso: 4
+              largo: 0.4
+              ancho: 0.3
+              alto: 0.2
+              valorDeclarado: 80000
+            cobro:
+              volumen: 0.024
+              flete: 45000
+              tasaRecargo: 0.01
+              recargo: 450
+              subtotal: 45450
+              porcentajeIva: 0.19
+              iva: 8635.5
+              total: 54085.5
+    DatosInvalidos:
+      description: Hay errores de formato, datos inválidos o credenciales simultáneas en la cotización.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Datos incorrectos
+            status: 400
+            detail: Revisa los datos e inténtalo de nuevo.
+            errors:
+              solicitud:
+              - Falta un dato obligatorio o el formato es incorrecto.
+    OrigenInvalido:
+      description: El origen del navegador falta o difiere del configurado, o la sesión carece de permiso para esta operación.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Origen rechazado
+            status: 403
+            detail: Accede desde la aplicación autorizada.
+    FormatoNoAdmitido:
+      description: La solicitud debe indicar application/json como tipo de contenido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            title: Formato no admitido
+            status: 415
+            detail: Envía los datos en formato JSON.
+    PaqueteNoAdmitido:
+      description: El paquete supera un límite vigente. La venta se rechaza antes de asignar una guía definitiva.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            valorDeclarado:
+              value:
+                title: Valor declarado excedido
+                status: 422
+                detail: El valor declarado supera el máximo permitido de $1.500.000.
+            volumen:
+              value:
+                title: Volumen excedido
+                status: 422
+                detail: El volumen supera el máximo permitido de 1,2 m³.
+  schemas:
+    Problema:
+      type: object
+      description: Respuesta ProblemDetails. La interfaz puede mostrar detail y, si existen, los mensajes por campo.
+      required:
+      - title
+      - status
+      - detail
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Persona:
+      type: object
+      additionalProperties: false
+      required:
+      - tipoDocumento
+      - documento
+      - primerNombre
+      - primerApellido
+      - telefono
+      - idCiudad
+      - direccion
+      properties:
+        tipoDocumento:
+          type: string
+          enum:
+          - CC
+          - CE
+          - NIT
+          - Pasaporte
+        documento:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9]+$
+          description: Se valida según el tipo de documento. Se conservan los ceros a la izquierda.
+        primerNombre:
+          $ref: '#/components/schemas/Nombre'
+        segundoNombre:
+          $ref: '#/components/schemas/Nombre'
+        primerApellido:
+          $ref: '#/components/schemas/Nombre'
+        segundoApellido:
+          $ref: '#/components/schemas/Nombre'
+        telefono:
+          type: string
+          pattern: ^[0-9]+$
+        idCiudad:
+          type: string
+          minLength: 1
+          description: Código de una ciudad del catálogo.
+        nombreCiudad:
+          type: string
+          readOnly: true
+          description: Nombre que tenía la ciudad al registrar la guía.
+        direccion:
+          type: string
+          minLength: 1
+          pattern: '^(?=.*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9])[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 #.,/°º-]+$'
+          description: 'Admite números, letras, espacios y signos de dirección como # y -.'
+    Nombre:
+      type: string
+      minLength: 1
+      pattern: ^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+$
+      description: Solo letras. Se permiten tildes y ñ.
+    Paquete:
+      type: object
+      description: Peso en kilogramos, largo, ancho y alto en metros y valor declarado en COP. Los topes se consultan en la
+        tarifa vigente.
+      additionalProperties: false
+      required:
+      - peso
+      - largo
+      - ancho
+      - alto
+      - valorDeclarado
+      properties:
+        peso:
+          $ref: '#/components/schemas/Positivo'
+        largo:
+          $ref: '#/components/schemas/Positivo'
+        ancho:
+          $ref: '#/components/schemas/Positivo'
+        alto:
+          $ref: '#/components/schemas/Positivo'
+        valorDeclarado:
+          $ref: '#/components/schemas/Positivo'
+    Positivo:
+      type: number
+      minimum: 0
+      exclusiveMinimum: true
+    Envio:
+      type: object
+      required:
+      - numeroGuia
+      - fechaCreacion
+      - remitente
+      - destinatario
+      - paquete
+      - cobro
+      properties:
+        numeroGuia:
+          $ref: '#/components/schemas/NumeroGuia'
+        fechaCreacion:
+          type: string
+          format: date-time
+          readOnly: true
+        remitente:
+          $ref: '#/components/schemas/PersonaRegistrada'
+        destinatario:
+          $ref: '#/components/schemas/PersonaRegistrada'
+        paquete:
+          $ref: '#/components/schemas/Paquete'
+        cobro:
+          $ref: '#/components/schemas/Cobro'
+    NumeroGuia:
+      type: integer
+      format: int64
+      minimum: 1000001
+      example: 1000001
+    PersonaRegistrada:
+      allOf:
+      - $ref: '#/components/schemas/Persona'
+      - type: object
+        required:
+        - nombreCiudad
+        properties:
+          nombreCiudad:
+            type: string
+            readOnly: true
+    Cobro:
+      type: object
+      required:
+      - volumen
+      - flete
+      - tasaRecargo
+      - recargo
+      - subtotal
+      - porcentajeIva
+      - iva
+      - total
+      properties:
+        volumen:
+          type: number
+          description: Producto del largo por el ancho y el alto en metros cúbicos.
+        flete:
+          type: number
+          description: Precio por peso antes del recargo y del IVA.
+        tasaRecargo:
+          type: number
+        recargo:
+          type: number
+        subtotal:
+          type: number
+        porcentajeIva:
+          type: number
+        iva:
+          type: number
+        total:
+          type: number
+    Venta:
+      type: object
+      required:
+      - numeroGuia
+      - fechaCreacion
+      - origen
+      - destino
+      - peso
+      - valorDeclarado
+      properties:
+        numeroGuia:
+          $ref: '#/components/schemas/NumeroGuia'
+        fechaCreacion:
+          type: string
+          format: date-time
+          readOnly: true
+        origen:
+          $ref: '#/components/schemas/Ubicacion'
+        destino:
+          $ref: '#/components/schemas/Ubicacion'
+        peso:
+          $ref: '#/components/schemas/Positivo'
+        valorDeclarado:
+          $ref: '#/components/schemas/Positivo'
+    Ubicacion:
+      type: object
+      required:
+      - ciudad
+      - direccion
+      properties:
+        ciudad:
+          type: string
+        direccion:
+          type: string
+  parameters:
+    OrigenNavegador:
+      name: Origin
+      in: header
+      required: true
+      description: Debe coincidir exactamente con el origen HTTPS configurado para la aplicación.
+      schema:
+        type: string
+        format: uri
