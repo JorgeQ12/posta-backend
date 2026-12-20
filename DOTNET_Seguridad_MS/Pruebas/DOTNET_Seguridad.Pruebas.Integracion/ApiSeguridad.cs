@@ -26,7 +26,8 @@ public sealed class ApiSeguridad : WebApplicationFactory<Program>
         File.WriteAllText(_privada, rsa.ExportPkcs8PrivateKeyPem());
         File.WriteAllText(_publica, rsa.ExportSubjectPublicKeyInfoPem());
 
-        builder.UseSetting("BaseDatos:Inicializar", "false")
+        builder.UseSetting("ArchivoPrivado", string.Empty)
+            .UseSetting("BaseDatos:Inicializar", "false")
             .UseSetting("ConnectionStrings:Lectura", "Host=lectura")
             .UseSetting("ConnectionStrings:Escritura", "Host=escritura")
             .UseSetting("Jwt:ClavePrivada", _privada)

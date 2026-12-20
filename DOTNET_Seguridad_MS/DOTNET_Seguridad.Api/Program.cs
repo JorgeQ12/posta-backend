@@ -9,10 +9,8 @@ using DOTNET_Seguridad.Persistencia;
 using DOTNET_Seguridad.Persistencia.Inicializacion;
 
 var builder = WebApplication.CreateBuilder(args);
-var archivoPrivado = File.Exists("/etc/secrets/appsettings.Local.json")
-    ? "/etc/secrets/appsettings.Local.json"
-    : "appsettings.Local.json";
-builder.Configuration.AddJsonFile(archivoPrivado, optional: true, reloadOnChange: false);
+if (builder.Configuration["ArchivoPrivado"] is { Length: > 0 } archivo)
+    builder.Configuration.AddJsonFile(archivo, optional: false, reloadOnChange: false);
 builder.Services.AgregarAplicacion();
 builder.Services.AgregarPersistencia(builder.Configuration);
 builder.Services.AgregarAutenticacion(builder.Configuration);

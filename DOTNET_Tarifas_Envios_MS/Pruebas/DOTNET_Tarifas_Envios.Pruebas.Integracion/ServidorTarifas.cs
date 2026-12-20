@@ -56,7 +56,8 @@ public sealed class ServidorTarifas : WebApplicationFactory<Program>, IAsyncLife
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("Jwt:ClavePublica", clavePublica)
+        builder.UseSetting("ArchivoPrivado", string.Empty)
+            .UseSetting("Jwt:ClavePublica", clavePublica)
             .UseSetting("OrigenPermitido", Origen)
             .UseSetting("ConnectionStrings:Escritura", "Host=escritura")
             .UseSetting("ConnectionStrings:Lectura", "Host=lectura")

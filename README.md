@@ -593,7 +593,7 @@ Los tres perfiles declaran `commandName=Project`, `ASPNETCORE_ENVIRONMENT=Develo
 <a id="configuracion"></a>
 ## 🔐 Configuración, secretos y cadenas de conexión
 
-Las API cargan `appsettings.json`, el archivo del entorno y una configuración privada opcional `appsettings.Local.json`. El programa busca primero el archivo montado en `/etc/secrets` y, si falta, utiliza el del proyecto. El archivo privado se agrega al final de la configuración y se lee al arrancar. Reinicia la API si lo modificas.
+Las API cargan `appsettings.json` y el archivo del perfil activo. La propiedad `ArchivoPrivado` indica la ubicación de `appsettings.Local.json`. En desarrollo está en el proyecto de cada API. En Docker y Render se monta en `/etc/secrets/appsettings.Local.json`. Si el perfil proporciona una ruta, el archivo es obligatorio y se lee al arrancar. Reinicia la API si lo modificas. Las pruebas usan valores en memoria y omiten la configuración privada.
 
 | Entorno | Configuración por API | Datos privados y acceso |
 |---|---|---|

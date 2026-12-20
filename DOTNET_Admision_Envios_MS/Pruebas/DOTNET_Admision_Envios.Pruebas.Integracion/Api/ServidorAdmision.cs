@@ -54,7 +54,8 @@ public sealed class ServidorAdmision : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder host)
     {
-        host.UseSetting("BaseDatos:Inicializar", "false")
+        host.UseSetting("ArchivoPrivado", string.Empty)
+            .UseSetting("BaseDatos:Inicializar", "false")
             .UseSetting("ConnectionStrings:Lectura", "Host=lectura.test")
             .UseSetting("ConnectionStrings:Escritura", "Host=escritura.test")
             .UseSetting("Tarifas:Url", "https://tarifas.test")
