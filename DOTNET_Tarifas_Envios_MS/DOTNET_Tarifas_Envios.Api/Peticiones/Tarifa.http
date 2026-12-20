@@ -1,7 +1,0 @@
-# Para Compose cambia @host a https://localhost:7443. Define sesion en tu entorno privado con el valor de __Host-sesion.
-@host = https://localhost:62369
-
-### Precios y recargos con la cookie obtenida al iniciar sesión
-GET {{host}}/api/v1/tarifas/vigente
-Cookie: __Host-sesion={{sesion}}
-Accept: application/json
