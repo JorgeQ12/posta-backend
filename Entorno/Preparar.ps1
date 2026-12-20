@@ -16,7 +16,7 @@ function Invoke-OpenSslLocal {
 
 New-Item -ItemType Directory -Force -Path $destino | Out-Null
 $variables = @(
-    'POSTGRES_PASSWORD', 'CLAVE_SEGURIDAD', 'CLAVE_ADMISION', 'CLAVE_TARIFAS', 'CLAVE_OPERADOR', 'CLAVE_CONSULTA',
+    'POSTGRES_PASSWORD', 'CLAVE_SEGURIDAD', 'CLAVE_ADMISION', 'CLAVE_TARIFAS',
     'CLAVE_LECTURA_SEGURIDAD', 'CLAVE_LECTURA_ADMISION', 'CLAVE_LECTURA_TARIFAS'
 )
 $contenido = if (Test-Path -LiteralPath $entorno) { [IO.File]::ReadAllText($entorno) } else { '' }
@@ -48,4 +48,49 @@ try {
     }
     Invoke-OpenSslLocal verify -CAfile ca.crt local.crt
 } finally { Pop-Location }
-Write-Host 'Credenciales locales de operador y consulta preparadas en .env.'
+# Las variables del contenedor PostgreSQL solo se usan al preparar la base.
+# Las API leen sus conexiones completas desde appsettings.Local.json.
+$claves = @{}
+foreach ($linea in Get-Content -LiteralPath $entorno -Encoding UTF8) {
+    if ($linea -match '^(CLAVE_[A-Z_]+)=(.+)$') {
+        $claves[$Matches[1]] = $Matches[2]
+    }
+}
+
+function Escribir-ConfiguracionPrivada([string] $proyecto, [string] $esquema, [string] $perfil) {
+    $api = Join-Path $raiz "$($proyecto)_MS/$proyecto.Api"
+    $salida = if ($perfil -eq 'Docker') { Join-Path $destino "docker/$esquema" } else { $api }
+    New-Item -ItemType Directory -Path $salida -Force | Out-Null
+    $ruta = Join-Path $salida 'appsettings.Local.json'
+    if (Test-Path -LiteralPath $ruta) { return }
+
+    $plantilla = Get-Content -LiteralPath (Join-Path $api "appsettings.$perfil.json") -Raw | ConvertFrom-Json
+    $privado = [ordered]@{ ConnectionStrings = [ordered]@{} }
+    foreach ($acceso in 'Lectura', 'Escritura') {
+        $nombre = if ($acceso -eq 'Lectura') { "CLAVE_LECTURA_$esquema" } else { "CLAVE_$esquema" }
+        if (!$claves[$nombre]) { throw "Falta $nombre en el archivo de PostgreSQL." }
+        $conexion = [System.Data.Common.DbConnectionStringBuilder]::new()
+        $conexion.set_ConnectionString($plantilla.ConnectionStrings.$acceso)
+        $conexion['Password'] = $claves[$nombre]
+        $privado.ConnectionStrings[$acceso] = $conexion.ToString()
+    }
+    if ($esquema -eq 'seguridad') {
+        $otraRuta = if ($perfil -eq 'Docker') { Join-Path $api 'appsettings.Local.json' } else {
+            Join-Path $destino 'docker/seguridad/appsettings.Local.json'
+        }
+        $anterior = if (Test-Path -LiteralPath $otraRuta) { Get-Content -Raw -LiteralPath $otraRuta | ConvertFrom-Json }
+        foreach ($cuenta in 'Operador','Consulta') {
+            # Conserva las cuentas de instalaciones anteriores al migrar al archivo privado.
+            $clave = $anterior.$cuenta.Clave
+            if (!$clave) { $clave = $claves["CLAVE_$cuenta"] }
+            if (!$clave) { $clave = Invoke-OpenSslLocal rand -hex 18 }
+            $privado[$cuenta] = @{ Clave = $clave }
+        }
+    }
+    $privado | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $ruta -Encoding UTF8
+}
+
+Escribir-ConfiguracionPrivada 'DOTNET_Seguridad' 'seguridad' 'Docker'
+Escribir-ConfiguracionPrivada 'DOTNET_Tarifas_Envios' 'tarifas' 'Docker'
+Escribir-ConfiguracionPrivada 'DOTNET_Admision_Envios' 'admision' 'Docker'
+Write-Host 'Docker preparado. Cuentas de prueba en .local/docker/seguridad/appsettings.Local.json.'

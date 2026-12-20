@@ -3,10 +3,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <UserSecretsId>DOTNET_Tarifas_Envios.Api-093253ab-1f6e-45c0-bf7c-0ac692b1688e</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Remove="appsettings.Local.json" />
     <ProjectReference Include="../DOTNET_Tarifas_Envios.Aplicacion/DOTNET_Tarifas_Envios.Aplicacion.csproj" />
     <ProjectReference Include="../DOTNET_Tarifas_Envios.Persistencia/DOTNET_Tarifas_Envios.Persistencia.csproj" />
     <PackageReference Include="Carter" Version="10.0.0" />

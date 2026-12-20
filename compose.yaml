@@ -1,17 +1,7 @@
 name: admision-envios
 
-x-conexion: &conexion
-  ASPNETCORE_ENVIRONMENT: Development
-  ASPNETCORE_HTTP_PORTS: ""
-  Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
-  ASPNETCORE_URLS: https://+:8443
-  ASPNETCORE_Kestrel__Certificates__Default__Path: /run/secrets/local.crt
-  ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /run/secrets/local.key
-  Jwt__ClavePublica: /run/secrets/jwt.pub
-  OrigenPermitido: https://localhost:7443
-  SSL_CERT_FILE: /run/secrets/ca.crt
-
 x-api: &api
+  command: ["--environment", "Docker"]
   depends_on:
     postgres:
       condition: service_healthy
@@ -43,32 +33,21 @@ services:
     <<: *api
     build: ./DOTNET_Seguridad_MS
     secrets: [local.crt, local.key, ca.crt, jwt.pub, jwt.key]
-    environment:
-      <<: *conexion
-      ConnectionStrings__Lectura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_seguridad;Password=${CLAVE_LECTURA_SEGURIDAD:?}
-      ConnectionStrings__Escritura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_seguridad;Password=${CLAVE_SEGURIDAD:?}
-      Jwt__ClavePrivada: /run/secrets/jwt.key
-      Operador__Usuario: operador
-      Operador__Clave: ${CLAVE_OPERADOR:?}
-      Consulta__Usuario: ${CLAVE_CONSULTA:+consulta}
-      Consulta__Clave: ${CLAVE_CONSULTA:-}
-
-  admision:
-    <<: *api
-    build: ./DOTNET_Admision_Envios_MS
-    environment:
-      <<: *conexion
-      ConnectionStrings__Lectura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_admision;Password=${CLAVE_LECTURA_ADMISION:?}
-      ConnectionStrings__Escritura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_admision;Password=${CLAVE_ADMISION:?}
-      Tarifas__Url: https://tarifas:8443/
+    volumes:
+      - ./.local/docker/seguridad/appsettings.Local.json:/etc/secrets/appsettings.Local.json:ro
 
   tarifas:
     <<: *api
     build: ./DOTNET_Tarifas_Envios_MS
-    environment:
-      <<: *conexion
-      ConnectionStrings__Lectura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_tarifas;Password=${CLAVE_LECTURA_TARIFAS:?}
-      ConnectionStrings__Escritura: Host=postgres;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_tarifas;Password=${CLAVE_TARIFAS:?}
+    volumes:
+      - ./.local/docker/tarifas/appsettings.Local.json:/etc/secrets/appsettings.Local.json:ro
+
+  admision:
+    <<: *api
+    build: ./DOTNET_Admision_Envios_MS
+    volumes:
+      - ./.local/docker/admision/appsettings.Local.json:/etc/secrets/appsettings.Local.json:ro
+      - ./.local/ca.crt:/etc/ssl/certs/ca-certificates.crt:ro
 
   web:
     image: nginx:alpine

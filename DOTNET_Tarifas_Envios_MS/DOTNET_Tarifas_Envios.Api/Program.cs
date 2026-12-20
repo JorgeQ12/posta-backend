@@ -8,6 +8,10 @@ using DOTNET_Tarifas_Envios.Persistencia;
 using DOTNET_Tarifas_Envios.Persistencia.Inicializacion;
 
 var builder = WebApplication.CreateBuilder(args);
+var archivoPrivado = File.Exists("/etc/secrets/appsettings.Local.json")
+    ? "/etc/secrets/appsettings.Local.json"
+    : "appsettings.Local.json";
+builder.Configuration.AddJsonFile(archivoPrivado, optional: true, reloadOnChange: false);
 builder.Services.AgregarAplicacion();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -20,7 +24,8 @@ builder.Services.AgregarPersistencia(builder.Configuration);
 
 var app = builder.Build();
 app.UsarManejoErrores();
-app.UseHttpsRedirection();
+if (!app.Configuration.GetValue<bool>("HttpsEnProxy"))
+    app.UseHttpsRedirection();
 app.UseCors(SeguridadApi.OrigenNavegador);
 app.UsarDocumentacionApi();
 app.UsarSeguridadApi();

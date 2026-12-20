@@ -4,10 +4,8 @@
       "commandName": "Project",
       "launchBrowser": true,
       "launchUrl": "swagger/index.html",
-      "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
-      },
-      "applicationUrl": "https://localhost:62347;http://localhost:62348"
+      "applicationUrl": "https://localhost:62347;http://localhost:62348",
+      "commandLineArgs": "--environment Development"
     }
   }
 }

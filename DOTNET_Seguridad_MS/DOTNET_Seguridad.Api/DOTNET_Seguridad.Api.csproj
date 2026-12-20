@@ -3,9 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <UserSecretsId>DOTNET_Seguridad.Api-6fe14b07-7415-4dac-9322-f66beeb3ea2a</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <Content Remove="appsettings.Local.json" />
     <PackageReference Include="Carter" Version="10.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.8" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.1.7" />

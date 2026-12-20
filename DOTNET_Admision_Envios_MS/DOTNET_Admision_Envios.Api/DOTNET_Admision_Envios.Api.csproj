@@ -3,9 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <UserSecretsId>DOTNET_Admision_Envios.Api-b61b03ae-1e6a-44f9-8238-65031157bff5</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <Content Remove="appsettings.Local.json" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Aplicacion/DOTNET_Admision_Envios.Aplicacion.csproj" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Persistencia/DOTNET_Admision_Envios.Persistencia.csproj" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Integracion/DOTNET_Admision_Envios.Integracion.csproj" />
