@@ -33,6 +33,17 @@ jobs:
         shell: python
         run: |
           import json, os, subprocess
+          from pathlib import PurePosixPath
+
+          def afecta_imagen(ruta):
+              archivo = PurePosixPath(ruta)
+              if len(archivo.parts) < 2:
+                  return False
+              if archivo.parts[1].lower() in {"pruebas", "docs", "documentacion", "documentación"}:
+                  return False
+              if archivo.suffix.lower() in {".md", ".mdx", ".rst", ".runsettings", ".slnx", ".sln"}:
+                  return False
+              return not ruta.endswith("/Properties/launchSettings.json")
 
           proyectos = {
               "seguridad": "DOTNET_Seguridad_MS",
@@ -49,7 +60,7 @@ jobs:
               archivos = subprocess.check_output([
                   "git", "diff", "--name-only", "--no-renames", "-z", antes, os.environ["GITHUB_SHA"]
               ]).decode().split("\0")
-              carpetas = {ruta.split("/")[0] for ruta in archivos}
+              carpetas = {ruta.split("/")[0] for ruta in archivos if afecta_imagen(ruta)}
               seleccion = [s for s, carpeta in proyectos.items() if carpeta in carpetas]
 
           matriz = [{"servicio": s, "carpeta": proyectos[s]} for s in seleccion]

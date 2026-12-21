@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../DOTNET_Tarifas_Envios.Aplicacion/DOTNET_Tarifas_Envios.Aplicacion.csproj" />
+    <ProjectReference Include="../../DOTNET_Tarifas_Envios.Api/DOTNET_Tarifas_Envios.Api.csproj" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />

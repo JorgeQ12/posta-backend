@@ -7,14 +7,14 @@
   <a href="https://www.postgresql.org/"><img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-336791"></a>
 </p>
 <p align="center">
-  <a href="#inicio">Inicio rápido</a> &nbsp;·&nbsp; <a href="#arquitectura">Arquitectura</a> &nbsp;·&nbsp; <a href="#secuencias">Secuencias</a> &nbsp;·&nbsp; <a href="#api">Contrato HTTP</a> &nbsp;·&nbsp; <a href="#pruebas">Pruebas</a> &nbsp;·&nbsp; <a href="#despliegue">Render</a>
+  <a href="#inicio">Inicio rápido</a> &nbsp;·&nbsp; <a href="#arquitectura">Arquitectura</a> &nbsp;·&nbsp; <a href="#secuencias">Secuencias</a> &nbsp;·&nbsp; <a href="#api">Contrato HTTP</a> &nbsp;·&nbsp; <a href="#pruebas">Pruebas</a> &nbsp;·&nbsp; <a href="#despliegue">Despliegue</a>
 </p>
 
 Posta cotiza paquetes, registra ventas y conserva los datos originales de cada guía. El backend separa la sesión, las tarifas y la admisión en tres microservicios de .NET 10. El [cliente Angular](https://github.com/JorgeQ12/posta-frontend) permite consultar las ventas, imprimir los documentos y publicar cambios de tarifa.
 
 | Para empezar | Dónde ir |
 |---|---|
-| Abrir la aplicación | [Posta en Vercel](https://posta-envios.vercel.app) · [Inicio local con Visual Studio](#inicio) |
+| Abrir la aplicación | [Posta en AWS](https://d3efh9jvu0i9n4.cloudfront.net/ingreso) · [Posta en Vercel](https://posta-envios.vercel.app) · [Inicio local con Visual Studio](#inicio) |
 | Comprobar los servicios en Render | [Seguridad](https://posta-seguridad.onrender.com/salud) · [Tarifas](https://posta-tarifas.onrender.com/salud) · [Admisión](https://posta-admision.onrender.com/salud) |
 | Entender una venta o un cambio de precio | [Diagramas de secuencia](#secuencias) · [Ejemplos HTTP](#api) |
 | Revisar la implementación | [Estructura del repositorio](#estructura) · [Frontend Angular](https://github.com/JorgeQ12/posta-frontend) |
@@ -287,6 +287,9 @@ El árbol incluye las tres soluciones del backend, sus proyectos de pruebas y lo
 
 ```text
 posta-backend/
+├── .github/
+│   └── workflows/
+│       └── produccion.yml
 ├── DOTNET_Admision_Envios_MS/
 │   ├── DOTNET_Admision_Envios.Api/
 │   │   ├── Configuracion/
@@ -496,7 +499,19 @@ posta-backend/
 │   │   └── DOTNET_Admision_Envios.Pruebas.Unitarias/
 │   │       ├── Admision/
 │   │       │   ├── ClientePruebas.cs
-│   │       │   └── RegistrarEnvioPruebas.cs
+│   │       │   ├── ConsultasPruebas.cs
+│   │       │   ├── RegistrarEnvioPruebas.cs
+│   │       │   └── ValidacionPruebas.cs
+│   │       ├── Api/
+│   │       │   ├── ConfiguracionApi.cs
+│   │       │   ├── EndpointsPruebas.cs
+│   │       │   └── MiddlewarePruebas.cs
+│   │       ├── Persistencia/
+│   │       │   ├── DatosInicialesPruebas.cs
+│   │       │   ├── ModeloPruebas.cs
+│   │       │   └── UnidadDeTrabajoPruebas.cs
+│   │       ├── Tarifas/
+│   │       │   └── ClienteTarifasPruebas.cs
 │   │       └── DOTNET_Admision_Envios.Pruebas.Unitarias.csproj
 │   ├── .dockerignore
 │   ├── Dockerfile
@@ -632,7 +647,14 @@ posta-backend/
 │   │   │   ├── PersistenciaPruebas.cs
 │   │   │   └── SesionPruebas.cs
 │   │   └── DOTNET_Seguridad.Pruebas.Unitarias/
+│   │       ├── Autenticacion.cs
+│   │       ├── CargaInicial.cs
+│   │       ├── CasosDeSesion.cs
 │   │       ├── DOTNET_Seguridad.Pruebas.Unitarias.csproj
+│   │       ├── EndpointsDeSesion.cs
+│   │       ├── PersistenciaDeUsuarios.cs
+│   │       ├── ProteccionHttp.cs
+│   │       ├── SesionDeNavegador.cs
 │   │       └── ValidacionesDeAcceso.cs
 │   ├── .dockerignore
 │   ├── Dockerfile
@@ -765,14 +787,19 @@ posta-backend/
 │   │   │   ├── PersistenciaTarifasPruebas.cs
 │   │   │   └── ServidorTarifas.cs
 │   │   └── DOTNET_Tarifas_Envios.Pruebas.Unitarias/
+│   │       ├── CasosDeUsoPruebas.cs
 │   │       ├── DOTNET_Tarifas_Envios.Pruebas.Unitarias.csproj
 │   │       ├── EdicionTarifaPruebas.cs
+│   │       ├── EndpointsPruebas.cs
+│   │       ├── PersistenciaPruebas.cs
+│   │       ├── SeguridadApiPruebas.cs
 │   │       └── TarifaPruebas.cs
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── DOTNET_Tarifas_Envios_MS.slnx
 ├── .gitattributes
 ├── .gitignore
+├── cobertura.runsettings
 └── README.md
 ```
 
@@ -1712,6 +1739,22 @@ curl -sS -X GET "https://localhost:62192/swagger/index.html" -H "Accept: text/ht
 <a id="pruebas"></a>
 ## Pruebas
 
+### Solo pruebas unitarias con cobertura
+
+Desde la raíz del backend, con el SDK de .NET y las dependencias disponibles, ejecuta los proyectos de xUnit directamente.
+
+```powershell
+dotnet test DOTNET_Admision_Envios_MS/Pruebas/DOTNET_Admision_Envios.Pruebas.Unitarias/DOTNET_Admision_Envios.Pruebas.Unitarias.csproj --settings cobertura.runsettings --collect "XPlat Code Coverage"
+dotnet test DOTNET_Seguridad_MS/Pruebas/DOTNET_Seguridad.Pruebas.Unitarias/DOTNET_Seguridad.Pruebas.Unitarias.csproj --settings cobertura.runsettings --collect "XPlat Code Coverage"
+dotnet test DOTNET_Tarifas_Envios_MS/Pruebas/DOTNET_Tarifas_Envios.Pruebas.Unitarias/DOTNET_Tarifas_Envios.Pruebas.Unitarias.csproj --settings cobertura.runsettings --collect "XPlat Code Coverage"
+```
+
+[Coverlet](cobertura.runsettings) escribe `coverage.json` y `coverage.cobertura.xml` en una subcarpeta de `TestResults` en cada proyecto. La medición incluye los ensamblados de producción de Posta, los mapeos y las migraciones de persistencia. Excluye pruebas y bibliotecas de terceros. Para obtener el porcentaje de líneas del backend, divide la suma de `lines-covered` por la suma de `lines-valid` de los tres XML de la misma ejecución y multiplica por 100.
+
+Los proyectos unitarios referencian la API para invocar delegados y comprobar respuestas, permisos y errores con contextos en memoria. Los casos de persistencia examinan metadatos, operaciones de esquema y colaboradores simulados. Estas pruebas se ejecutan sin iniciar servidores ni abrir conexiones a una base de datos.
+
+### Suites completas con integración
+
 Cada solución incluye pruebas unitarias y de integración con xUnit. Desde la raíz, ejecuta los tres comandos para cubrir las seis suites.
 
 ```powershell
@@ -1741,7 +1784,21 @@ Usa una base local de prueba con la tarifa inicial y una sesión de operador. El
 La tarifa vigente es la de mayor `idTarifa`. El [dominio de Tarifas](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Dominio/Modulos/Tarifas/Modelos/Tarifas/Tarifa.cs) calcula el peso excedente de forma proporcional y redondea el flete, el recargo y el IVA a dos decimales.
 
 <a id="despliegue"></a>
-## Despliegue en Render
+## Despliegue
+
+### Producción en AWS
+
+En cada push a `main`, [GitHub Actions](.github/workflows/produccion.yml) identifica los microservicios que cambiaron. Para cada uno empaqueta su carpeta y la revisión del commit, obtiene acceso temporal con OpenID Connect e inicia una ejecución de `posta-backend` en CodePipeline. CodeBuild publica la imagen en ECR con el identificador del commit. ECS actualiza únicamente el servicio seleccionado.
+
+| Carpeta | Variable `Servicio` | Servicio en ECS |
+|---|---|---|
+| `DOTNET_Seguridad_MS` | `seguridad` | `posta-seguridad` |
+| `DOTNET_Tarifas_Envios_MS` | `tarifas` | `posta-tarifas` |
+| `DOTNET_Admision_Envios_MS` | `admision` | `posta-admision` |
+
+Los cambios limitados a `Pruebas/`, documentación, soluciones, perfiles de inicio local o configuración de cobertura omiten la publicación. Si el mismo push modifica código de otra API, solo se despliega esa API. Los contratos OpenAPI que se sirven desde `wwwroot` forman parte de la aplicación. Para repetir una entrega desde `main`, abre **Actions → Desplegar Posta en AWS → Run workflow** y elige un servicio o todos.
+
+### Despliegue en Render
 
 Cada API se publica como un **Web Service** independiente. En Render, selecciona Docker, usa la carpeta del microservicio como raíz y contexto de compilación, y configura `/salud` como ruta de comprobación. Cada Dockerfile compila con `dotnet/sdk:10.0` y ejecuta la aplicación con `dotnet/aspnet:10.0`.
 
@@ -1792,6 +1849,7 @@ Esta tabla recoge las referencias directas de los 20 proyectos de .NET. Las sigl
 | `Ardalis.Specification.EntityFrameworkCore` | `9.3.1` | Persistencia (todas) | Aplica las especificaciones a consultas de EF Core. |
 | `Ardalis.Specification` | `9.3.1` | Aplicacion (A, T) · Dominio (todas) | Define filtros, órdenes y proyecciones para los repositorios. |
 | `Carter` | `10.0.0` | Api (todas) | Organiza las rutas de Minimal APIs en módulos `ICarterModule`. |
+| `coverlet.collector` | `10.1.1` | P. Unitarias (todas) | Recoge cobertura con VSTest y genera informes JSON y Cobertura XML. |
 | `FluentValidation.DependencyInjectionExtensions` | `12.1.1` | Aplicacion (todas) | Registra los validadores de cada caso de uso por inyección de dependencias. |
 | `FluentValidation` | `12.1.1` | Aplicacion (T) | Expresa las reglas de validación de las consultas de Tarifas. |
 | `MediatR` | `12.5.0` | Aplicacion (todas) | Despacha comandos y consultas a sus manejadores. |
@@ -1809,7 +1867,7 @@ Esta tabla recoge las referencias directas de los 20 proyectos de .NET. Las sigl
 | `Microsoft.Extensions.Identity.Core` | `10.0.16` | Autenticacion (S) | Genera y verifica los hashes de las contraseñas con `PasswordHasher`. |
 | `Microsoft.IdentityModel.JsonWebTokens` | `8.25.0` | Autenticacion (S) | Crea los tokens con credenciales de firma y claims del usuario. |
 | `Microsoft.NET.Test.Sdk` | `17.11.1` | P. Integración (todas) · P. Unitarias (todas) | Ejecuta las suites mediante la plataforma de pruebas de .NET. |
-| `Moq` | `4.20.72` | P. Unitarias (A) | Simula dependencias de los manejadores de Admisión. |
+| `Moq` | `4.20.72` | P. Unitarias (todas) | Simula las dependencias de cada servicio en las pruebas unitarias. |
 | `SQLitePCLRaw.bundle_e_sqlite3` | `3.0.5` | P. Integración (A) | Aporta el motor SQLite que usan las pruebas de Admisión. |
 | `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.3` | Persistencia (todas) | Conecta EF Core con PostgreSQL mediante Npgsql. |
 | `Swashbuckle.AspNetCore.SwaggerUI` | `10.1.7` | Api (todas) | Publica Swagger UI sobre los contratos YAML de cada API. |
@@ -1839,7 +1897,7 @@ Esta tabla recoge las referencias directas de los 20 proyectos de .NET. Las sigl
 <a id="documentacion"></a>
 ## Documentación
 
-Consulta los contratos de cada API en [Swagger](#inicio) y el [despliegue en Render](#despliegue).
+Consulta los contratos de cada API en [Swagger](#inicio) y las [opciones de despliegue](#despliegue).
 
 ## Contacto y soporte
 

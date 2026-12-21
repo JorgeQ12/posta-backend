@@ -34,6 +34,30 @@ public class EdicionTarifaPruebas
         Assert.Equal(nameof(datos.Recargos), error.PropertyName);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 500000)]
+    [InlineData(0, 499999)]
+    public void RechazaUnRangoVacioOQueNoCubreElValorDeclarado(int desde, int hasta)
+    {
+        var datos = propuesta with { Recargos = [new(desde, hasta, 0.01m)] };
+
+        var error = Assert.Single(validador.Validate(datos).Errors);
+
+        Assert.Equal(nameof(datos.Recargos), error.PropertyName);
+    }
+
+    [Fact]
+    public void InformaTodosLosCamposIncompletosSinIntentarOrdenarUnaListaAusente()
+    {
+        var datos = new ActualizarTarifaVigenteComando(0, 0, 0, -1, 0, 0, 0, null!);
+
+        var campos = validador.Validate(datos).Errors.Select(e => e.PropertyName);
+
+        Assert.Equal(["IdTarifa", "KilosBase", "PrecioBase", "PrecioKiloExtra", "Recargos",
+            "ValorMaximo", "VolumenMaximo"], campos.Order());
+    }
+
     [Fact]
     public void AdmiteTramosDesordenadosSiNoHayHuecosYLasTasasIncluyenAmbosExtremos()
     {
