@@ -1,7 +1,7 @@
 <h1 align="center">Posta · Admisión de envíos</h1>
 <p align="center"><strong>Backend de Posta · Seguridad, Tarifas y Admisión</strong></p>
 <p align="center">
-  <a href="https://github.com/JorgeQ12/Angular_Admision_Envios"><img alt="Angular 22" src="https://img.shields.io/badge/Angular-22-DD0031"></a>
+  <a href="https://github.com/JorgeQ12/posta-frontend"><img alt="Angular 22" src="https://img.shields.io/badge/Angular-22-DD0031"></a>
   <a href="https://dotnet.microsoft.com/"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4"></a>
   <a href="#arquitectura"><img alt="Arquitectura hexagonal" src="https://img.shields.io/badge/Arquitectura-Hexagonal-166534"></a>
   <a href="https://www.postgresql.org/"><img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-336791"></a>
@@ -10,14 +10,14 @@
   <a href="#inicio">Inicio rápido</a> &nbsp;·&nbsp; <a href="#arquitectura">Arquitectura</a> &nbsp;·&nbsp; <a href="#secuencias">Secuencias</a> &nbsp;·&nbsp; <a href="#api">Contrato HTTP</a> &nbsp;·&nbsp; <a href="#pruebas">Pruebas</a> &nbsp;·&nbsp; <a href="#despliegue">Render</a>
 </p>
 
-Posta cotiza paquetes, registra ventas y conserva los datos originales de cada guía. El backend separa la sesión, las tarifas y la admisión en tres microservicios de .NET 10. El [cliente Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) permite consultar las ventas, imprimir los documentos y publicar cambios de tarifa.
+Posta cotiza paquetes, registra ventas y conserva los datos originales de cada guía. El backend separa la sesión, las tarifas y la admisión en tres microservicios de .NET 10. El [cliente Angular](https://github.com/JorgeQ12/posta-frontend) permite consultar las ventas, imprimir los documentos y publicar cambios de tarifa.
 
 | Para empezar | Dónde ir |
 |---|---|
-| Abrir la aplicación | [Posta en Vercel](https://angular-admision-envios.vercel.app) · [Inicio local con Visual Studio](#inicio) |
+| Abrir la aplicación | [Posta en Vercel](https://posta-envios.vercel.app) · [Inicio local con Visual Studio](#inicio) |
 | Comprobar los servicios en Render | [Seguridad](https://posta-seguridad.onrender.com/salud) · [Tarifas](https://posta-tarifas.onrender.com/salud) · [Admisión](https://posta-admision.onrender.com/salud) |
 | Entender una venta o un cambio de precio | [Diagramas de secuencia](#secuencias) · [Ejemplos HTTP](#api) |
-| Revisar la implementación | [Estructura del repositorio](#estructura) · [Frontend Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) |
+| Revisar la implementación | [Estructura del repositorio](#estructura) · [Frontend Angular](https://github.com/JorgeQ12/posta-frontend) |
 
 [Configuración](#configuracion) · [Dependencias](#dependencias) · [Diagnóstico](#diagnostico) · [Documentación](#documentacion)
 
@@ -80,7 +80,7 @@ Usa las tres pestañas de Swagger en **el mismo navegador**, siempre con `https:
 3. En [Admisión](https://localhost:62192/swagger/index.html), consulta las ciudades y [busca a cada persona por su documento](#operacion-cliente). Si es su primer envío, completa sus datos. Registra la venta con `POST /api/v1/envios` usando el total en `totalAceptado` y recupera la guía con `GET /api/v1/envios/{numeroGuia}`.
 4. Cierra la sesión en Seguridad con `DELETE /api/v1/sesion`.
 
-Para usar la interfaz, sigue el [inicio local de Angular](https://github.com/JorgeQ12/Angular_Admision_Envios#inicio-local). Su [proxy local](https://github.com/JorgeQ12/Angular_Admision_Envios/blob/main/proxy.conf.mjs) dirige las solicitudes de `https://localhost:4200` a los puertos HTTPS de Visual Studio y adapta el encabezado `Origin` al de cada API.
+Para usar la interfaz, sigue el [inicio local de Angular](https://github.com/JorgeQ12/posta-frontend#inicio-local). Su [proxy local](https://github.com/JorgeQ12/posta-frontend/blob/main/proxy.conf.mjs) dirige las solicitudes de `https://localhost:4200` a los puertos HTTPS de Visual Studio y adapta el encabezado `Origin` al de cada API.
 
 <a id="arquitectura"></a>
 ## Arquitectura
@@ -280,7 +280,7 @@ sequenceDiagram
 <a id="estructura"></a>
 ## Estructura del repositorio
 
-El árbol incluye las tres soluciones del backend, sus proyectos de pruebas y los archivos de la raíz. Se excluyen la configuración privada, las cachés y los resultados de compilación. Los [documentos de diseño](#documentacion) y el [cliente Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) se consultan por separado.
+El árbol incluye las tres soluciones del backend, sus proyectos de pruebas y los archivos de la raíz. Se excluyen la configuración privada, las cachés y los resultados de compilación. Los [documentos de diseño](#documentacion) y el [cliente Angular](https://github.com/JorgeQ12/posta-frontend) se consultan por separado.
 
 <details>
 <summary>Ver el árbol completo de posta-backend</summary>
@@ -1755,7 +1755,7 @@ Cada contenedor recibe `--ArchivoPrivado /etc/secrets/appsettings.Local.json`. E
 
 | Propiedad | Valor en el despliegue de Posta |
 |---|---|
-| `OrigenPermitido` | `https://angular-admision-envios.vercel.app` |
+| `OrigenPermitido` | `https://posta-envios.vercel.app` |
 | `HttpsEnProxy` | `true`. Render termina HTTPS y se comunica con Kestrel por HTTP. |
 | `Kestrel:Endpoints:Http:Url` | `http://0.0.0.0:10000` |
 | `Jwt:ClavePublica` | `/etc/secrets/jwt.pub` en las tres API |
@@ -1776,7 +1776,7 @@ En el JSON, cada segmento separado por `:` corresponde a un nivel de anidación.
 }
 ```
 
-El [cliente de Vercel](https://angular-admision-envios.vercel.app) distribuye las peticiones mediante [sus reglas de reescritura](https://github.com/JorgeQ12/Angular_Admision_Envios/blob/main/vercel.json). Para otra instalación, actualiza el origen permitido, la URL de Tarifas y los destinos de esas reglas. Comprueba que los tres enlaces de estado devuelvan `Healthy` y verifica una sesión y una cotización desde el cliente. Tras un periodo de inactividad, la primera respuesta puede tardar.
+El [cliente de Vercel](https://posta-envios.vercel.app) distribuye las peticiones mediante [sus reglas de reescritura](https://github.com/JorgeQ12/posta-frontend/blob/main/vercel.json). Para otra instalación, actualiza el origen permitido, la URL de Tarifas y los destinos de esas reglas. Comprueba que los tres enlaces de estado devuelvan `Healthy` y verifica una sesión y una cotización desde el cliente. Tras un periodo de inactividad, la primera respuesta puede tardar.
 
 <a id="dependencias"></a>
 
