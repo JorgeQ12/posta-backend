@@ -29,9 +29,12 @@ public sealed class ClienteTarifas(HttpClient cliente, ILogger<ClienteTarifas> r
                     var valor = await respuesta.Content.ReadFromJsonAsync<Cotizacion>(Opciones, ct);
                     return valor is null ? Resultado<Cotizacion>.Fallo(ErroresDeCotizacion.NoDisponible)
                         : Resultado<Cotizacion>.Correcto(valor);
+                case HttpStatusCode.BadRequest:
                 case HttpStatusCode.UnprocessableEntity:
                     var error = await respuesta.Content.ReadFromJsonAsync<ProblemDetails>(ct);
-                    return Resultado<Cotizacion>.Fallo(ErroresDeCotizacion.PaqueteNoAdmitido(error?.Detail));
+                    return Resultado<Cotizacion>.Fallo(respuesta.StatusCode == HttpStatusCode.BadRequest
+                        ? ErroresDeCotizacion.DatosInvalidos(error?.Detail)
+                        : ErroresDeCotizacion.PaqueteNoAdmitido(error?.Detail));
                 case HttpStatusCode.Unauthorized:
                     return Resultado<Cotizacion>.Fallo(ErroresDeCotizacion.SesionVencida);
                 case HttpStatusCode.Forbidden:

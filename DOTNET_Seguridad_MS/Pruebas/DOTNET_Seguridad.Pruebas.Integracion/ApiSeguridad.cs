@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 namespace DOTNET_Seguridad.Pruebas.Integracion;
 
@@ -20,12 +22,29 @@ public sealed class ApiSeguridad : WebApplicationFactory<Program>
     private readonly string _privada = Path.GetTempFileName();
     private readonly string _publica = Path.GetTempFileName();
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    public ApiSeguridad()
     {
         using var rsa = RSA.Create(2048);
         File.WriteAllText(_privada, rsa.ExportPkcs8PrivateKeyPem());
         File.WriteAllText(_publica, rsa.ExportSubjectPublicKeyInfoPem());
+    }
 
+    public string TokenDePrueba(Dictionary<string, object> datos)
+    {
+        using var rsa = RSA.Create();
+        rsa.ImportFromPem(File.ReadAllText(_privada));
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = "DOTNET_Seguridad_MS",
+            Audience = "seguridad",
+            Claims = datos,
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            SigningCredentials = new SigningCredentials(new RsaSecurityKey(rsa.ExportParameters(true)), SecurityAlgorithms.RsaSha256)
+        });
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ArchivoPrivado", string.Empty)
             .UseSetting("BaseDatos:Inicializar", "false")
             .UseSetting("ConnectionStrings:Lectura", "Host=lectura")

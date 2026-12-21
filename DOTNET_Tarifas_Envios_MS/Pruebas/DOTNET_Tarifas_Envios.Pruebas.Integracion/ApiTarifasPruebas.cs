@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DOTNET_Tarifas_Envios.Aplicacion.Modulos.Tarifas.Comunes.Dtos;
 using DOTNET_Tarifas_Envios.Persistencia.Contextos;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +18,104 @@ public sealed class ApiTarifasPruebas(ServidorTarifas servidor) : IClassFixture<
     private const string Vigente = "/api/v1/tarifas/vigente";
     private const string Cotizacion = "/api/v1/envios/cotizacion";
     private static readonly object Paquete = new { peso = 4, largo = 0.4m, ancho = 0.3m, alto = 0.2m, valorDeclarado = 80000 };
+
+    [Fact]
+    public async Task ElPermisoNoReemplazaLaIdentidadDelUsuario()
+    {
+        foreach (var token in new[] { servidor.TokenSinIdentificador, servidor.TokenIdentificadorVacio })
+        {
+            using var cliente = servidor.CrearNavegador(token);
+            using var respuesta = await cliente.GetAsync(Vigente);
+            Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task RechazaElJsonIncompletoConUnMensajeDeFormato()
+    {
+        using var cliente = servidor.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        using var cuerpo = new StringContent("{", System.Text.Encoding.UTF8, "application/json");
+
+        using var respuesta = await cliente.PostAsync(Cotizacion, cuerpo);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        var problema = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Revisa el formato de la solicitud.", problema.GetProperty("detail").GetString());
+    }
+
+    [Theory]
+    [InlineData("peso")]
+    [InlineData("largo")]
+    [InlineData("ancho")]
+    [InlineData("alto")]
+    [InlineData("valorDeclarado")]
+    public async Task RechazaNumerosEntreComillasAlCotizar(string campo)
+    {
+        using var cliente = servidor.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        var datos = JsonSerializer.SerializeToNode(Paquete)!;
+        datos[campo] = datos[campo]!.ToJsonString();
+
+        using var respuesta = await cliente.PostAsJsonAsync(Cotizacion, datos);
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task RechazaUnPrecioEntreComillasSinCambiarLaTarifaVigente()
+    {
+        using var cliente = servidor.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        var tarifa = (await cliente.GetFromJsonAsync<JsonObject>(Vigente))!;
+        tarifa["precioBase"] = "50000";
+
+        using var respuesta = await cliente.PutAsJsonAsync(Vigente, tarifa);
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        var vigente = await cliente.GetFromJsonAsync<TarifaVigenteDto>(Vigente);
+        Assert.Equal(tarifa["idTarifa"]!.GetValue<int>(), vigente!.IdTarifa);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SiElFleteOElVolumenDesbordanElDecimalDevuelveUnErrorDeEntrada(bool pesoExtremo)
+    {
+        using var cliente = servidor.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        var datos = new
+        {
+            peso = pesoExtremo ? decimal.MaxValue : 1,
+            largo = pesoExtremo ? 1 : decimal.MaxValue,
+            ancho = 2, alto = 0.5m, valorDeclarado = 80000
+        };
+
+        using var respuesta = await cliente.PostAsJsonAsync(Cotizacion, datos);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        var problema = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Revisa el peso y las medidas del paquete.", problema.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task SinTarifaInicialNoSeDevuelvenPreciosNiDetallesInternos()
+    {
+        await using var vacio = new ServidorTarifas();
+        using var cliente = vacio.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+
+        using var consulta = await cliente.GetAsync(Vigente);
+        using var cotizacion = await cliente.PostAsJsonAsync(Cotizacion, Paquete);
+
+        foreach (var respuesta in new[] { consulta, cotizacion })
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, respuesta.StatusCode);
+            var problema = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("No se pudo completar la operación.", problema.GetProperty("detail").GetString());
+            Assert.DoesNotContain("InvalidOperationException", problema.GetRawText());
+            Assert.False(problema.TryGetProperty("total", out _));
+        }
+    }
 
     [Fact]
     public async Task LaPeticionHttpRedirigeAlPuertoSeguro()
@@ -157,14 +256,46 @@ public sealed class ApiTarifasPruebas(ServidorTarifas servidor) : IClassFixture<
             Assert.True(errores.TryGetProperty(campo, out _));
     }
 
+    public static TheoryData<decimal, decimal, decimal, decimal, decimal, decimal, decimal> CotizacionesAdmitidas =>
+        new()
+        {
+            { 4, 0.4m, 0.3m, 0.2m, 80000, 0.024m, 54085.50m },
+            { 8, 0.5m, 0.5m, 0.4m, 600000, 0.100m, 62207.25m },
+            { 15, 1, 1, 1, 1200000, 1.000m, 80444m },
+            { 5, 1.2m, 1, 1, 1500000, 1.2m, 55692m }
+        };
+
     [Theory]
-    [InlineData(2, 80000, "Volumen excedido")]
-    [InlineData(1, 1500001, "Valor declarado excedido")]
-    public async Task RechazaExcesosConElMotivo(int largo, int valorDeclarado, string titulo)
+    [MemberData(nameof(CotizacionesAdmitidas))]
+    public async Task CotizaLosTresEjemplosYAdmiteLosLimitesExactos(decimal peso, decimal largo, decimal ancho,
+        decimal alto, decimal valorDeclarado, decimal volumen, decimal total)
     {
         using var cliente = servidor.CrearNavegador();
         cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
-        var respuesta = await cliente.PostAsJsonAsync(Cotizacion, new { peso = 1, largo, ancho = 1, alto = 1, valorDeclarado });
+        using var respuesta = await cliente.PostAsJsonAsync(Cotizacion, new { peso, largo, ancho, alto, valorDeclarado });
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var cobro = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(volumen, cobro.GetProperty("volumen").GetDecimal());
+        Assert.Equal(total, cobro.GetProperty("total").GetDecimal());
+    }
+
+    public static TheoryData<decimal, decimal, decimal, decimal, string> Excesos =>
+        new()
+        {
+            { 2, 1, 1, 80000, "Volumen excedido" },
+            { 1.21m, 1, 1, 80000, "Volumen excedido" },
+            { 1.5m, 1, 0.9m, 80000, "Volumen excedido" },
+            { 1, 1, 1, 1500001, "Valor declarado excedido" }
+        };
+
+    [Theory]
+    [MemberData(nameof(Excesos))]
+    public async Task RechazaExcesosConElMotivo(decimal largo, decimal ancho, decimal alto,
+        decimal valorDeclarado, string titulo)
+    {
+        using var cliente = servidor.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        using var respuesta = await cliente.PostAsJsonAsync(Cotizacion, new { peso = 1, largo, ancho, alto, valorDeclarado });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
         Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);

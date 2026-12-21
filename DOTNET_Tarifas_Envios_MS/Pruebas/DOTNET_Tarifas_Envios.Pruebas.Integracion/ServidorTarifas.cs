@@ -22,6 +22,8 @@ public sealed class ServidorTarifas : WebApplicationFactory<Program>, IAsyncLife
     public string Token { get; }
     public string TokenConsulta { get; }
     public string TokenSinLecturaTarifas { get; }
+    public string TokenSinIdentificador { get; }
+    public string TokenIdentificadorVacio { get; }
     private readonly string clavePublica = Path.GetTempFileName();
     private readonly InMemoryDatabaseRoot datos = new();
 
@@ -31,16 +33,20 @@ public sealed class ServidorTarifas : WebApplicationFactory<Program>, IAsyncLife
         using var rsa = RSA.Create(2048);
         File.WriteAllText(clavePublica, rsa.ExportSubjectPublicKeyInfoPem());
         var credenciales = new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256);
-        Token = Emitir("Operador", "envios.leer", "ventas.leer", "tarifas.leer", "envios.registrar", "tarifas.editar");
-        TokenConsulta = Emitir("Consulta", "envios.leer", "ventas.leer", "tarifas.leer");
-        TokenSinLecturaTarifas = Emitir("Operador", "envios.leer", "ventas.leer", "envios.registrar");
+        Token = Emitir(Guid.NewGuid(), "Operador", "envios.leer", "ventas.leer", "tarifas.leer", "envios.registrar", "tarifas.editar");
+        TokenConsulta = Emitir(Guid.NewGuid(), "Consulta", "envios.leer", "ventas.leer", "tarifas.leer");
+        TokenSinLecturaTarifas = Emitir(Guid.NewGuid(), "Operador", "envios.leer", "ventas.leer", "envios.registrar");
+        TokenSinIdentificador = Emitir(null, "Consulta", "tarifas.leer");
+        TokenIdentificadorVacio = Emitir(Guid.Empty, "Consulta", "tarifas.leer");
 
-        string Emitir(string rol, params string[] permisos)
+        string Emitir(Guid? identificador, string rol, params string[] permisos)
         {
+            var datos = permisos.Select(permiso => new Claim("permiso", permiso)).ToList();
+            datos.Add(new Claim("rol", rol));
+            if (identificador.HasValue) datos.Add(new Claim("sub", identificador.Value.ToString()));
             var token = new JwtSecurityToken(
                 issuer: "DOTNET_Seguridad_MS", audience: "tarifas",
-                claims: [new Claim("sub", Guid.NewGuid().ToString()), new Claim("rol", rol),
-                    .. permisos.Select(permiso => new Claim("permiso", permiso))],
+                claims: datos,
                 expires: DateTime.UtcNow.AddMinutes(10), signingCredentials: credenciales);
             return new JwtSecurityTokenHandler().WriteToken(token);
         }

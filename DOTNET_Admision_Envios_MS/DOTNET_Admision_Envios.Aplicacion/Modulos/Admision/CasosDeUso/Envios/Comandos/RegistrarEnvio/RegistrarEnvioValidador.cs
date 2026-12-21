@@ -37,6 +37,7 @@ public sealed class RegistrarEnvioValidador : AbstractValidator<RegistrarEnvioCo
         reglas.RuleFor(p => p.SegundoApellido).Must(DatosDeContacto.NombreOpcionalValido).WithMessage("Usa solo letras en el segundo apellido.");
         reglas.RuleFor(p => p.Telefono).Must(DatosDeContacto.TelefonoValido).WithMessage("Escribe solo dígitos en el teléfono.");
         reglas.RuleFor(p => p.IdCiudad).NotEmpty().WithMessage("Selecciona una ciudad del catálogo.");
-        reglas.RuleFor(p => p.Direccion).Must(DatosDeContacto.DireccionValida).WithMessage("Revisa los caracteres de la dirección.");
+        reglas.RuleFor(p => p.Direccion).Must(DatosDeContacto.DireccionValida)
+            .WithMessage($"Escribe una dirección válida de hasta {DatosDeContacto.LongitudMaximaDireccion} caracteres.");
     }
 }

@@ -16,7 +16,10 @@ builder.Services.AddHealthChecks();
 builder.Services.AddExceptionHandler<ManejadorExcepciones>();
 builder.Services.AgregarSeguridadApi(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(opciones =>
-    opciones.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow);
+{
+    opciones.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+    opciones.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
 builder.Services.AddCarter();
 builder.Services.AgregarPersistencia(builder.Configuration);
 

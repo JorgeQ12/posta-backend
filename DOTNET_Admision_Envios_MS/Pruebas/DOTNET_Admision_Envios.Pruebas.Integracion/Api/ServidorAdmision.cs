@@ -1,25 +1,29 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using DOTNET_Admision_Envios.Aplicacion.Comunes.Modelos;
-using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Ciudades.Consultas.ConsultarCiudades;
-using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Envios.Comandos.RegistrarEnvio;
-using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Envios.Comunes.Dtos;
-using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Envios.Consultas.ConsultarEnvio;
-using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Reportes.Consultas.ConsultarVentas;
-using MediatR;
+using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.Contratos;
+using DOTNET_Admision_Envios.Persistencia.Contextos;
+using DOTNET_Admision_Envios.Persistencia.Inicializacion;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 
 namespace DOTNET_Admision_Envios.Pruebas.Integracion.Api;
 
-public sealed class ServidorAdmision : WebApplicationFactory<Program>
+public sealed class ServidorAdmision : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Origen = "https://admision.test";
     public static readonly Guid Operador = Guid.NewGuid();
+    public HttpStatusCode EstadoTarifas { get; set; } = HttpStatusCode.OK;
+    private readonly SqliteConnection conexion = new("Data Source=:memory:");
     private readonly RSA rsa = RSA.Create(2048);
     private readonly string clavePublica = Path.Combine(AppContext.BaseDirectory, $"admision-{Guid.NewGuid():N}.pub");
 
@@ -29,12 +33,22 @@ public sealed class ServidorAdmision : WebApplicationFactory<Program>
         ClientOptions.BaseAddress = new Uri(Origen);
     }
 
-    public HttpClient ConSesion(string rol, string[] permisos, string? sujeto = null)
+    public async Task InitializeAsync()
+    {
+        await conexion.OpenAsync();
+        await using var alcance = Services.CreateAsyncScope();
+        await alcance.ServiceProvider.GetRequiredService<ContextoEscritura>().Database.EnsureCreatedAsync();
+        await alcance.ServiceProvider.GetRequiredService<DatosIniciales>().InsertarFaltantesAsync();
+    }
+
+    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
+
+    public HttpClient ConSesion(string rol, string[] permisos, string? sujeto = null, DateTime? vencimientoUtc = null)
     {
         var atributos = new List<Claim> { new("sub", sujeto ?? Operador.ToString()), new("rol", rol) };
         atributos.AddRange(permisos.Select(p => new Claim("permiso", p)));
         var token = new JwtSecurityToken("DOTNET_Seguridad_MS", "admision", atributos,
-            expires: DateTime.UtcNow.AddMinutes(5),
+            expires: vencimientoUtc ?? DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256));
 
         var cliente = CreateClient();
@@ -62,35 +76,42 @@ public sealed class ServidorAdmision : WebApplicationFactory<Program>
             .UseSetting("OrigenPermitido", Origen)
             .UseSetting("Jwt:ClavePublica", clavePublica);
 
-        // Se ejercitan la autenticación, las políticas, Carter y la validación de MediatR sin abrir conexiones.
+        // Ambos contextos comparten una base efímera. Solo se sustituye la conexión externa con Tarifas.
         host.ConfigureTestServices(servicios =>
         {
-            var remitente = new PersonaRegistrada("CC", "123", "Ana", null, "Díaz", null, "3000000001", "11001", "Bogotá", "Calle 10");
-            var destino = new PersonaRegistrada("CC", "456", "Luis", null, "Vega", null, "3000000002", "05001", "Medellín", "Carrera 15");
-            var cobro = new CobroRespuesta(0.024m, 45000, 0.01m, 450, 45450, 0.19m, 8635.50m, 54085.50m);
-            var fecha = DateTimeOffset.UtcNow;
-
-            Simular<ConsultarCiudadesConsulta, List<ConsultarCiudadesRespuesta>>(servicios, _ => [new("11001", "Bogotá")]);
-            Simular<ConsultarVentasConsulta, ConsultarVentasRespuesta>(servicios, c => new(c.Pagina, c.Tamano, 0, []));
-            Simular<ConsultarEnvioConsulta, ConsultarEnvioRespuesta>(servicios,
-                c => new(c.NumeroGuia, fecha, remitente, destino, new DatosPaquete(4, 0.4m, 0.3m, 0.2m, 80000), cobro));
-            Simular<RegistrarEnvioComando, RegistrarEnvioRespuesta>(servicios, c =>
-            {
-                Assert.Equal(Operador, c.IdUsuario);
-                return new("1000001", fecha, remitente, destino, c.Paquete, cobro);
-            });
+            servicios.RemoveAll<IDbContextOptionsConfiguration<ContextoEscritura>>();
+            servicios.RemoveAll<IDbContextOptionsConfiguration<ContextoLectura>>();
+            servicios.AddDbContext<ContextoEscritura>(opciones => opciones.UseSqlite(conexion));
+            servicios.AddDbContext<ContextoLectura>(opciones => opciones.UseSqlite(conexion));
+            servicios.AddHttpClient(nameof(IServicioTarifas))
+                .ConfigurePrimaryHttpMessageHandler(() => new TransporteTarifas(this));
         });
     }
 
-    private static void Simular<T, TRespuesta>(IServiceCollection servicios, Func<T, TRespuesta> responder)
-        where T : IRequest<Resultado<TRespuesta>> =>
-        servicios.AddSingleton<IRequestHandler<T, Resultado<TRespuesta>>>(new Manejador<T, TRespuesta>(responder));
-
-    private sealed class Manejador<T, TRespuesta>(Func<T, TRespuesta> responder)
-        : IRequestHandler<T, Resultado<TRespuesta>> where T : IRequest<Resultado<TRespuesta>>
+    private sealed class TransporteTarifas(ServidorAdmision servidor) : HttpMessageHandler
     {
-        public Task<Resultado<TRespuesta>> Handle(T solicitud, CancellationToken ct) =>
-            Task.FromResult(Resultado<TRespuesta>.Correcto(responder(solicitud)));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken ct)
+        {
+            Assert.Equal("Bearer", solicitud.Headers.Authorization?.Scheme);
+            Assert.False(solicitud.Headers.Contains("Cookie"));
+            var estado = servidor.EstadoTarifas;
+            return Task.FromResult(new HttpResponseMessage(estado)
+            {
+                Content = estado == HttpStatusCode.OK
+                    ? JsonContent.Create(new
+                    {
+                        idTarifa = 1, precioBase = 45000, kilosBase = 5, precioKiloExtra = 2000,
+                        volumen = 0.024m, flete = 45000, tasaRecargo = 0.01m, recargo = 450, subtotal = 45450,
+                        porcentajeIva = 0.19m, iva = 8635.50m, total = 54085.50m
+                    })
+                    : JsonContent.Create(new
+                    {
+                        detail = estado == HttpStatusCode.BadRequest
+                            ? "Revisa el peso y las medidas del paquete."
+                            : "El paquete supera el valor declarado permitido."
+                    })
+            });
+        }
     }
 
     protected override void Dispose(bool disposing)
@@ -98,6 +119,7 @@ public sealed class ServidorAdmision : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
+            conexion.Dispose();
             rsa.Dispose();
             File.Delete(clavePublica);
         }

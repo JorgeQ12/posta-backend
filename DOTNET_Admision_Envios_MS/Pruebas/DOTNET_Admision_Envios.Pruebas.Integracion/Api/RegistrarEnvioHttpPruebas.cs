@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DOTNET_Admision_Envios.Dominio.Modulos.Admision.Modelos.Envios;
+using DOTNET_Admision_Envios.Persistencia.Contextos;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DOTNET_Admision_Envios.Pruebas.Integracion.Api;
 
@@ -26,15 +30,48 @@ public sealed class RegistrarEnvioHttpPruebas(ServidorAdmision api) : IClassFixt
     }
 
     [Theory]
-    [InlineData("1000001")]
-    [InlineData("9007199254740993")]
-    [InlineData("9223372036854775807")]
-    public async Task LaConsultaDevuelveLaGuiaComoTextoSinPerderDigitos(string numero)
+    [InlineData(1000000L, "1000001")]
+    [InlineData(9007199254740992L, "9007199254740993")]
+    [InlineData(long.MaxValue - 1, "9223372036854775807")]
+    public async Task ElRegistroYLaConsultaConservanLaGuiaComoTexto(long anterior, string numero)
     {
-        using var cliente = api.ConSesion("Consulta", ["envios.leer"]);
+        await using var alcance = api.Services.CreateAsyncScope();
+        var bd = alcance.ServiceProvider.GetRequiredService<ContextoEscritura>();
+        var contador = await bd.Set<Consecutivo>().SingleAsync();
+        bd.Entry(contador).Property(c => c.UltimoNumero).CurrentValue = anterior;
+        await bd.SaveChangesAsync();
+
+        using var cliente = api.ConSesion("Operador", ["envios.leer", "envios.registrar", "tarifas.leer"]);
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorAdmision.Origen);
+        using var registro = await cliente.PostAsJsonAsync("/api/v1/envios", ServidorAdmision.SolicitudValida());
+        Assert.Equal(HttpStatusCode.Created, registro.StatusCode);
+        Assert.Equal($"/api/v1/envios/{numero}", registro.Headers.Location?.OriginalString);
+        var venta = await registro.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(numero, venta.GetProperty("numeroGuia").GetString());
+
         var envio = await cliente.GetFromJsonAsync<JsonElement>($"/api/v1/envios/{numero}");
 
         Assert.Equal(numero, envio.GetProperty("numeroGuia").GetString());
+        Assert.Equal(ServidorAdmision.Operador, (await bd.Guias.SingleAsync(g => g.NumeroGuia == numero)).IdUsuario);
+    }
+
+    [Theory]
+    [InlineData("peso")]
+    [InlineData("largo")]
+    [InlineData("ancho")]
+    [InlineData("alto")]
+    [InlineData("valorDeclarado")]
+    public async Task RechazaNumerosEntreComillasEnElPaquete(string campo)
+    {
+        using var cliente = api.ConSesion("Operador", ["envios.registrar", "tarifas.leer"]);
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorAdmision.Origen);
+        var datos = JsonSerializer.SerializeToNode(ServidorAdmision.SolicitudValida())!;
+        var paquete = datos["paquete"]!;
+        paquete[campo] = paquete[campo]!.ToJsonString();
+
+        using var respuesta = await cliente.PostAsJsonAsync("/api/v1/envios", datos);
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
     }
 
     [Theory]

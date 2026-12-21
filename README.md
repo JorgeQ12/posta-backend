@@ -36,7 +36,18 @@ Usa Visual Studio con las herramientas de ASP.NET y el SDK de .NET 10. Prepara u
 
 1. Dentro de cada proyecto `.Api`, copia su plantilla como **`appsettings.Local.json`** en la misma carpeta. Completa `ConnectionStrings:Lectura` y `ConnectionStrings:Escritura` con los datos de [tu base y sus permisos](#configuracion).
 2. Usa la misma clave pública en los tres servicios y la privada solo en Seguridad. Las plantillas esperan `.local/jwt.pub` y `.local/jwt.key` en la raíz del repositorio. Si están en otra ubicación, cambia las rutas en cada archivo privado.
-3. En Seguridad, define `Operador:Clave` y `Consulta:Clave` para la carga inicial. Conserva los nombres `operador` y `consulta` para seguir los ejemplos.
+3. En Seguridad, configura las dos cuentas de prueba en `appsettings.Local.json` antes de iniciar la API por primera vez.
+
+#### Cuentas de demostración local
+
+Para reproducir las pruebas con una base local nueva, completa las secciones `Operador` y `Consulta` con estos valores. Son ejemplos públicos exclusivos para desarrollo.
+
+| Sección | Usuario | Clave | Acceso |
+|---|---|---|---|
+| `Operador` | `operador` | `PostaLocal!Operador7` | Cotizar, consultar clientes, registrar ventas, reimprimir y modificar tarifas. |
+| `Consulta` | `consulta` | `PostaLocal!Consulta7` | Cotizar, consultar el historial y reimprimir. |
+
+La carga inicial crea las cuentas que faltan y guarda el hash de cada clave. Si la cuenta ya existe, conserva su contraseña. En Render utiliza credenciales privadas diferentes.
 
 > [!IMPORTANT]
 > Cada API incluye `appsettings.json`, `appsettings.Development.json` y la plantilla `appsettings.example.json`. Guarda las credenciales en `appsettings.Local.json`. [`.gitignore`](.gitignore) excluye ese archivo, las claves, la carpeta `.local/` y los archivos `*.cookies`.
@@ -471,17 +482,20 @@ posta-backend/
 │   ├── Pruebas/
 │   │   ├── DOTNET_Admision_Envios.Pruebas.Integracion/
 │   │   │   ├── Api/
+│   │   │   │   ├── FlujoAdmisionPruebas.cs
 │   │   │   │   ├── PermisosHttpPruebas.cs
 │   │   │   │   ├── RegistrarEnvioHttpPruebas.cs
 │   │   │   │   └── ServidorAdmision.cs
 │   │   │   ├── Persistencia/
 │   │   │   │   ├── ModeloPostgresPruebas.cs
-│   │   │   │   └── SeparacionRepositoriosPruebas.cs
+│   │   │   │   ├── SeparacionRepositoriosPruebas.cs
+│   │   │   │   └── UnidadDeTrabajoPruebas.cs
 │   │   │   ├── Tarifas/
 │   │   │   │   └── ClienteTarifasPruebas.cs
 │   │   │   └── DOTNET_Admision_Envios.Pruebas.Integracion.csproj
 │   │   └── DOTNET_Admision_Envios.Pruebas.Unitarias/
 │   │       ├── Admision/
+│   │       │   ├── ClientePruebas.cs
 │   │       │   └── RegistrarEnvioPruebas.cs
 │   │       └── DOTNET_Admision_Envios.Pruebas.Unitarias.csproj
 │   ├── .dockerignore
@@ -613,6 +627,7 @@ posta-backend/
 │   ├── Pruebas/
 │   │   ├── DOTNET_Seguridad.Pruebas.Integracion/
 │   │   │   ├── ApiSeguridad.cs
+│   │   │   ├── ConfiguracionPruebas.cs
 │   │   │   ├── DOTNET_Seguridad.Pruebas.Integracion.csproj
 │   │   │   ├── PersistenciaPruebas.cs
 │   │   │   └── SesionPruebas.cs
@@ -745,11 +760,13 @@ posta-backend/
 │   ├── Pruebas/
 │   │   ├── DOTNET_Tarifas_Envios.Pruebas.Integracion/
 │   │   │   ├── ApiTarifasPruebas.cs
+│   │   │   ├── ConfiguracionTarifasPruebas.cs
 │   │   │   ├── DOTNET_Tarifas_Envios.Pruebas.Integracion.csproj
 │   │   │   ├── PersistenciaTarifasPruebas.cs
 │   │   │   └── ServidorTarifas.cs
 │   │   └── DOTNET_Tarifas_Envios.Pruebas.Unitarias/
 │   │       ├── DOTNET_Tarifas_Envios.Pruebas.Unitarias.csproj
+│   │       ├── EdicionTarifaPruebas.cs
 │   │       └── TarifaPruebas.cs
 │   ├── .dockerignore
 │   ├── Dockerfile
@@ -889,14 +906,14 @@ Si prefieres Postman, importa los [contratos por servicio](#arquitectura) y cons
 
 **Autorización** · Acceso público con encabezado `Origin` del navegador.
 
-Comprueba el usuario y la contraseña. Sustituye `TU_CLAVE_LOCAL` por el valor de `Operador:Clave` al usar Swagger o Postman. El ejemplo de cURL usa el valor introducido en la terminal. Si las credenciales son incorrectas, la API devuelve `401`. Al ingresar, el cuerpo devuelve los datos de la sesión y el encabezado `Set-Cookie` lleva el JWT.
+El ejemplo usa la [cuenta de demostración local](#cuentas-de-demostración-local). Si configuraste otra contraseña, usa la de tu base local. El ejemplo de cURL lee la clave desde la terminal. Si las credenciales son incorrectas, la API devuelve `401`. Al ingresar, el cuerpo devuelve los datos de la sesión y el encabezado `Set-Cookie` lleva el JWT en una cookie HttpOnly. Para probar las rutas protegidas en Swagger, inicia sesión en Seguridad y abre las demás API con el mismo navegador y host.
 
 **Entrada**
 
 ```json
 {
   "usuario": "operador",
-  "clave": "TU_CLAVE_LOCAL"
+  "clave": "PostaLocal!Operador7"
 }
 ```
 
@@ -1278,6 +1295,8 @@ Admisión obtiene el operador de la sesión y vuelve a cotizar antes de asignar 
 - Los tipos `CC` y `NIT` exigen dígitos. `CE` y `Pasaporte` admiten también letras de la A a la Z.
 - Envía cada nombre y apellido por separado, solo con letras. Puedes omitir `segundoNombre` y `segundoApellido` cuando no correspondan.
 - Usa texto numérico para el teléfono y los códigos del [catálogo de ciudades](#operacion-3). El paquete conserva las unidades de la [cotización](#operacion-5).
+- La dirección de cada persona admite hasta 150 caracteres. Debe contener al menos una letra o un dígito.
+- Envía el peso, las tres dimensiones y el valor declarado como números JSON en ambas operaciones. Un número entre comillas o un cálculo fuera del rango decimal devuelve `400`. Si el paquete supera un tope de la tarifa, recibes `422`.
 - Admisión compara el total aceptado con el nuevo total. El cuerpo de registro no incluye `idTarifa`.
 
 **Entrada**
@@ -1703,11 +1722,11 @@ dotnet test DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios_MS.slnx -c Release
 
 | Solución | Cobertura de las pruebas incluidas |
 |---|---|
-| Seguridad | Credenciales, sesión HTTP, permisos y persistencia de cuentas. |
-| Tarifas | Cálculo de flete y recargos, límites, respuestas HTTP y persistencia de parámetros. |
-| Admisión | Registro de guías, autorización, cliente de Tarifas, modelo PostgreSQL y separación de conexiones. |
+| Seguridad | Credenciales, origen y formato de la petición, vigencia de la sesión, permisos y persistencia de cuentas. |
+| Tarifas | Cálculo del flete, límites de peso y volumen, rangos de recargo y actualización de la tarifa vigente. |
+| Admisión | Registro y consulta de guías, historial de clientes, paginación, cambios de precio, permisos y reintentos de transacción. |
 
-Las pruebas de integración emplean servidores de prueba y sustituciones de dependencias. Los ejemplos cURL permiten verificar el recorrido completo con PostgreSQL y los tres servicios activos.
+Las seis suites se ejecutan sin levantar las API ni configurar una base externa. Admisión usa SQLite en memoria para probar sus repositorios y transacciones con los manejadores reales. Las comprobaciones del modelo de PostgreSQL y la separación de conexiones se mantienen por separado. Seguridad y Tarifas usan el proveedor en memoria de EF Core. Para verificar el recorrido completo con PostgreSQL y los tres servicios activos, sigue los ejemplos cURL.
 
 ### Verificar un cambio de tarifa
 
@@ -1781,6 +1800,7 @@ Esta tabla recoge las referencias directas de los 20 proyectos de .NET. Las sigl
 | `Microsoft.Bcl.Cryptography` | `10.0.16` | Autenticacion (S) | Proporciona soporte criptográfico de .NET para las operaciones de firma. |
 | `Microsoft.EntityFrameworkCore.Design` | `10.0.8` | Api (todas) · Persistencia (A, T) | Herramientas de diseño y migraciones de EF Core. |
 | `Microsoft.EntityFrameworkCore.InMemory` | `10.0.8` | P. Integración (S, T) | Sustituye los contextos de base de datos en las pruebas de integración. |
+| `Microsoft.EntityFrameworkCore.Sqlite` | `10.0.8` | P. Integración (A) | Ejecuta las consultas y transacciones de Admisión en una base relacional en memoria. |
 | `Microsoft.EntityFrameworkCore.Relational` | `10.0.8` | Persistencia (todas) | Proporciona migraciones, transacciones y mapeos relacionales. |
 | `Microsoft.EntityFrameworkCore` | `10.0.8` | Persistencia (A, T) | Proporciona los contextos, el seguimiento de entidades y la persistencia. |
 | `Microsoft.Extensions.Configuration.Abstractions` | `10.0.8` | Persistencia (A) | Permite leer la configuración de persistencia sin acoplarla a su origen. |
@@ -1790,6 +1810,7 @@ Esta tabla recoge las referencias directas de los 20 proyectos de .NET. Las sigl
 | `Microsoft.IdentityModel.JsonWebTokens` | `8.25.0` | Autenticacion (S) | Crea los tokens con credenciales de firma y claims del usuario. |
 | `Microsoft.NET.Test.Sdk` | `17.11.1` | P. Integración (todas) · P. Unitarias (todas) | Ejecuta las suites mediante la plataforma de pruebas de .NET. |
 | `Moq` | `4.20.72` | P. Unitarias (A) | Simula dependencias de los manejadores de Admisión. |
+| `SQLitePCLRaw.bundle_e_sqlite3` | `3.0.5` | P. Integración (A) | Aporta el motor SQLite que usan las pruebas de Admisión. |
 | `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.3` | Persistencia (todas) | Conecta EF Core con PostgreSQL mediante Npgsql. |
 | `Swashbuckle.AspNetCore.SwaggerUI` | `10.1.7` | Api (todas) | Publica Swagger UI sobre los contratos YAML de cada API. |
 | `xunit.runner.visualstudio` | `2.8.2` | P. Integración (A, T) · P. Unitarias (A, T) | Permite descubrir y ejecutar casos de xUnit en Visual Studio y la CLI. |

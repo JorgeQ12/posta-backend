@@ -1,4 +1,8 @@
 using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Comandos.IniciarSesion;
+using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Comandos.IniciarSesion.Dtos;
+using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Consultas.ConsultarSesion;
+using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.Contratos;
+using DOTNET_Seguridad.Aplicacion.Comunes.Modelos;
 using DOTNET_Seguridad.Dominio.Modulos.Seguridad.Autorizacion;
 using DOTNET_Seguridad.Dominio.Modulos.Seguridad.Enumeraciones;
 using DOTNET_Seguridad.Dominio.Modulos.Seguridad.Modelos;
@@ -57,5 +61,23 @@ public class ValidacionesDeAcceso
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new Usuario("ana", "hash", invalido));
         Assert.Throws<ArgumentOutOfRangeException>(() => Permisos.Para(invalido));
+    }
+
+    [Fact]
+    public async Task LaConsultaSinSesionNoEntregaDatosDelUsuario()
+    {
+        var manejador = new ConsultarSesionManejador(new SesionAusente());
+        var resultado = await manejador.Handle(new ConsultarSesionConsulta(), default);
+
+        Assert.False(resultado.EsCorrecto);
+        Assert.Equal(TipoError.NoAutorizado, resultado.Error.Tipo);
+        Assert.Throws<InvalidOperationException>(() => resultado.Valor);
+    }
+
+    private sealed class SesionAusente : ISesionActual
+    {
+        public ConsultarSesionRespuesta? Consultar() => null;
+        public void Iniciar(TokenSesionDto token) => throw new NotSupportedException();
+        public void Cerrar() => throw new NotSupportedException();
     }
 }

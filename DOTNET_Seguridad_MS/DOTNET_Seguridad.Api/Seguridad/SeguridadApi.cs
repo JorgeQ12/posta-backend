@@ -77,7 +77,7 @@ public static class SeguridadApi
     public static void UsarSeguridadApi(this WebApplication app)
     {
         app.UseAuthentication();
-        app.UseAuthorization();
+        // El enrutador puede generar un 415 sin los metadatos de acceso anónimo del inicio de sesión.
         app.Use(async (contexto, siguiente) =>
         {
             var solicitud = contexto.Request;
@@ -99,5 +99,6 @@ public static class SeguridadApi
             contexto.Response.Headers.CacheControl = "no-store";
             await siguiente(contexto);
         });
+        app.UseAuthorization();
     }
 }

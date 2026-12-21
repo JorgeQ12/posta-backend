@@ -77,15 +77,41 @@ public class RegistrarEnvioPruebas
         Assert.Null(datos.Guardado);
     }
 
-    [Fact]
-    public async Task SiLaCiudadNoExiste_SeRechazaAntesDeCotizar()
+    [Theory]
+    [InlineData(true, "remitente.idCiudad")]
+    [InlineData(false, "destinatario.idCiudad")]
+    public async Task SiLaCiudadNoExiste_SeRechazaAntesDeCotizar(bool origen, string campo)
     {
         var datos = new Escenario();
-        var solicitud = Solicitud with { Destinatario = Luis with { IdCiudad = "00000" } };
+        var solicitud = origen
+            ? Solicitud with { Remitente = Ana with { IdCiudad = "00000" } }
+            : Solicitud with { Destinatario = Luis with { IdCiudad = "00000" } };
         var resultado = await datos.Manejador.Handle(solicitud, default);
         Assert.Equal(TipoError.Validacion, resultado.Error!.Tipo);
-        Assert.Equal("destinatario.idCiudad", Assert.Single(resultado.Error.Campos!).Key);
+        Assert.Equal(campo, Assert.Single(resultado.Error.Campos!).Key);
         Assert.False(datos.ConsultoTarifas);
+    }
+
+    [Theory]
+    [InlineData("11001", "remitente.idCiudad")]
+    [InlineData("05001", "destinatario.idCiudad")]
+    public async Task AlDesaparecerUnaCiudadDuranteLaCotizacionNoSeGuardaLaGuia(string codigo, string campo)
+    {
+        var datos = new Escenario { CiudadRetirada = codigo };
+        var resultado = await datos.Manejador.Handle(Solicitud, default);
+
+        Assert.True(datos.ConsultoTarifas);
+        Assert.Equal(TipoError.Validacion, resultado.Error!.Tipo);
+        Assert.Equal(campo, Assert.Single(resultado.Error.Campos!).Key);
+        Assert.Null(datos.Guardado);
+    }
+
+    [Fact]
+    public void ElValorDeclaradoSeRecibeEnPesosEnteros()
+    {
+        var datos = Solicitud with { Paquete = Solicitud.Paquete with { ValorDeclarado = 12000.01m } };
+        var error = Assert.Single(new RegistrarEnvioValidador().Validate(datos).Errors);
+        Assert.Equal("Paquete.ValorDeclarado", error.PropertyName);
     }
 
     [Fact]
@@ -145,6 +171,7 @@ public class RegistrarEnvioPruebas
         public RegistrarEnvioManejador Manejador { get; }
         public Error? Error { get; init; }
         public bool Conflicto { get; init; }
+        public string? CiudadRetirada { get; init; }
         public bool AbrioTransaccion { get; private set; }
         public bool ConsultoTarifas { get; private set; }
         public Envio? Guardado { get; private set; }
@@ -157,7 +184,7 @@ public class RegistrarEnvioPruebas
                 .ReturnsAsync((ISpecification<Ciudad> criterio, CancellationToken _) => catalogo.Any(criterio.IsSatisfiedBy));
             ciudades.Setup(r => r.SingleOrDefaultAsync(It.IsAny<ISingleResultSpecification<Ciudad>>(), default))
                 .ReturnsAsync((ISingleResultSpecification<Ciudad> criterio, CancellationToken _) =>
-                    catalogo.SingleOrDefault(criterio.IsSatisfiedBy));
+                    catalogo.SingleOrDefault(c => c.IdCiudad != CiudadRetirada && criterio.IsSatisfiedBy(c)));
             var consecutivos = new Mock<IRepositorioEscritura<Consecutivo>>();
             consecutivos.Setup(r => r.SingleOrDefaultAsync(It.IsAny<ISingleResultSpecification<Consecutivo>>(), default))
                 .Callback(() => Assert.True(AbrioTransaccion))

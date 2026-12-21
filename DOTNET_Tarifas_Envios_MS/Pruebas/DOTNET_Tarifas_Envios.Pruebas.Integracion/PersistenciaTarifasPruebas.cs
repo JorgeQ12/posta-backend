@@ -6,12 +6,28 @@ using DOTNET_Tarifas_Envios.Persistencia.Contextos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Xunit;
 
 namespace DOTNET_Tarifas_Envios.Pruebas.Integracion;
 
 public sealed class PersistenciaTarifasPruebas
 {
+    [Fact]
+    public async Task SoloUnConflictoDeSerializacionSeInterpretaComoEdicionConcurrente()
+    {
+        await using var servidor = new ServidorTarifas();
+        await using var alcance = servidor.Services.CreateAsyncScope();
+        var unidad = alcance.ServiceProvider.GetRequiredService<IUnidadDeTrabajo>();
+        var conflicto = new PostgresException("Conflicto concurrente", "ERROR", "ERROR", PostgresErrorCodes.SerializationFailure);
+        var sinConexion = new PostgresException("Sin conexión", "ERROR", "ERROR", PostgresErrorCodes.ConnectionFailure);
+
+        var guardado = await unidad.GuardarSiAsync(_ => throw new DbUpdateException("Error al confirmar", conflicto));
+
+        Assert.False(guardado);
+        await Assert.ThrowsAsync<PostgresException>(() => unidad.GuardarSiAsync(_ => throw sinConexion));
+    }
+
     [Theory]
     [InlineData("Lectura")]
     [InlineData("Escritura")]

@@ -100,6 +100,57 @@ public class ClienteTarifasPruebas
         Assert.Equal(TipoError.NoDisponible, resultado.Error!.Tipo);
     }
 
+    [Fact]
+    public async Task UnaRespuestaExitosaSinCotizacionNoAutorizaLaVenta()
+    {
+        using var cliente = ClienteConRespuesta(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create<object?>(null)
+        }));
+        var resultado = await new ClienteTarifas(cliente, NullLogger<ClienteTarifas>.Instance).CotizarAsync(Paquete, default);
+        Assert.Equal(TipoError.NoDisponible, resultado.Error!.Tipo);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, TipoError.Validacion)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, TipoError.ReglaDeNegocio)]
+    public async Task UnRechazoSinDetalleMantieneUnMensajeUtil(HttpStatusCode estado, TipoError tipo)
+    {
+        using var cliente = ClienteConRespuesta(_ => Task.FromResult(new HttpResponseMessage(estado)
+        {
+            Content = JsonContent.Create(new { })
+        }));
+        var resultado = await new ClienteTarifas(cliente, NullLogger<ClienteTarifas>.Instance).CotizarAsync(Paquete, default);
+        Assert.Equal(tipo, resultado.Error!.Tipo);
+        Assert.Contains("valor declarado", resultado.Error.Detalle);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnaInterrupcionDeRedOUnTiempoAgotadoImpidenCotizar(bool demora)
+    {
+        Exception error = demora
+            ? new TaskCanceledException("Tiempo agotado")
+            : new HttpRequestException("Sin conexión");
+        using var cliente = ClienteConRespuesta(_ => throw error);
+        var resultado = await new ClienteTarifas(cliente, NullLogger<ClienteTarifas>.Instance).CotizarAsync(Paquete, default);
+        Assert.Equal(TipoError.NoDisponible, resultado.Error!.Tipo);
+    }
+
+    [Fact]
+    public async Task LaCancelacionDelUsuarioNoSeInformaComoFallaDeTarifas()
+    {
+        using var cancelacion = new CancellationTokenSource();
+        using var cliente = ClienteConRespuesta(_ =>
+        {
+            cancelacion.Cancel();
+            return Task.FromCanceled<HttpResponseMessage>(cancelacion.Token);
+        });
+        var tarifas = new ClienteTarifas(cliente, NullLogger<ClienteTarifas>.Instance);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tarifas.CotizarAsync(Paquete, cancelacion.Token));
+    }
+
     private static HttpClient ClienteConRespuesta(Func<HttpRequestMessage, Task<HttpResponseMessage>> respuesta) =>
         new(new Transporte(respuesta)) { BaseAddress = new Uri("https://tarifas.test") };
 

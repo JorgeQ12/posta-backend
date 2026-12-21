@@ -97,6 +97,8 @@ paths:
       summary: Confirmar la venta y obtener la guía
       description: >-
         Admisión valida los datos de las dos personas y solicita una nueva cotización a Tarifas.
+        Envía los datos del paquete y el total aceptado como números JSON sin comillas.
+        Si el peso o las medidas exceden el rango de cálculo, devuelve 400 con el motivo de Tarifas.
         Solo confirma la venta cuando el total coincide con el que aceptó el cliente.
         Guarda la guía, el cobro, los datos nuevos de los clientes y el consecutivo en una sola transacción.
         La numeración inicial comienza en 1000001. El encabezado Location de la respuesta 201
@@ -524,6 +526,7 @@ components:
         direccion:
           type: string
           minLength: 1
+          maxLength: 150
           pattern: '^(?=.*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9])[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 #.,/°º-]+$'
           description: 'Admite números, letras, espacios y signos de dirección como # y -.'
     Nombre:

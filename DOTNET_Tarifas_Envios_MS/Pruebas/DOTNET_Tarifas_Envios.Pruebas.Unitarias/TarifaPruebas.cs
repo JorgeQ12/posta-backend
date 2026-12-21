@@ -16,27 +16,31 @@ public sealed class TarifaPruebas
             new Recargo(1, 1000000, 1500000, 0.04m)
         ]);
 
-    public static TheoryData<decimal, decimal, decimal, decimal, decimal, decimal> Ejemplos =>
+    public static TheoryData<decimal, decimal, decimal, decimal, decimal,
+        decimal, decimal, decimal, decimal, decimal> Ejemplos =>
         new()
         {
-            { 4, 80000, 45000, 450, 8635.50m, 54085.50m },
-            { 8, 600000, 51000, 1275, 9932.25m, 62207.25m },
-            { 15, 1200000, 65000, 2600, 12844, 80444 }
+            { 4, 0.4m, 0.3m, 0.2m, 80000, 0.024m, 45000, 450, 8635.50m, 54085.50m },
+            { 8, 0.5m, 0.5m, 0.4m, 600000, 0.100m, 51000, 1275, 9932.25m, 62207.25m },
+            { 15, 1, 1, 1, 1200000, 1.000m, 65000, 2600, 12844, 80444 }
         };
 
     [Theory]
     [MemberData(nameof(Ejemplos))]
-    public void CalculaLosImportesDeLaPrueba(decimal peso, decimal valor, decimal flete,
+    public void CalculaLosImportesDeLaPrueba(decimal peso, decimal largo, decimal ancho,
+        decimal alto, decimal valor, decimal volumen, decimal flete,
         decimal recargo, decimal iva, decimal total)
     {
-        var paquete = new DatosPaquete(peso, 0.4m, 0.3m, 0.2m, valor);
+        var paquete = new DatosPaquete(peso, largo, ancho, alto, valor);
 
         var cobro = tarifa.Cotizar(paquete);
 
-        Assert.Equal(0.024m, cobro.Volumen);
+        Assert.Equal(volumen, cobro.Volumen);
         Assert.Equal(flete, cobro.Flete);
+        Assert.Equal(recargo / flete, cobro.TasaRecargo);
         Assert.Equal(recargo, cobro.Recargo);
         Assert.Equal(flete + recargo, cobro.Subtotal);
+        Assert.Equal(0.19m, cobro.PorcentajeIva);
         Assert.Equal(iva, cobro.Iva);
         Assert.Equal(total, cobro.Total);
     }
@@ -115,6 +119,34 @@ public sealed class TarifaPruebas
     {
         Assert.Throws<InvalidOperationException>(() => new Tarifa(1, 45000, 5, 2000, 1.2m, 500000, 0.19m,
             [new Recargo(1, 0, 100000, 0.01m), new Recargo(1, inicio, 500000, 0.015m)]));
+    }
+
+    [Theory]
+    [InlineData(499999)]
+    [InlineData(500001)]
+    public void ElUltimoRecargoDebeTerminarEnElTopeAsegurado(int hasta)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            Tarifa.CrearVersion(45000, 5, 2000, 1.2m, 500000, 0.19m, [(0, hasta, 0.01m)]));
+    }
+
+    [Fact]
+    public void NoPermiteAplicarElRecargoDeOtraVersion()
+    {
+        var recargoAnterior = new Recargo(1, 0, 500000, 0.01m);
+        Assert.Throws<InvalidOperationException>(() =>
+            new Tarifa(2, 50000, 5, 2000, 1.2m, 500000, 0.19m, [recargoAnterior]));
+    }
+
+    [Fact]
+    public void UnaTarifaSinIvaNiRecargoRespetaElFleteFijo()
+    {
+        var fija = Tarifa.CrearVersion(30000, 3, 0, 1.2m, 500000, 0, [(0, 500000, 0)]);
+        var cobro = fija.Cotizar(new DatosPaquete(8, 1, 1, 1, 500000));
+
+        Assert.Equal(30000m, cobro.Total);
+        Assert.Equal(0m, cobro.Recargo);
+        Assert.Equal(0m, cobro.Iva);
     }
 
     [Fact]

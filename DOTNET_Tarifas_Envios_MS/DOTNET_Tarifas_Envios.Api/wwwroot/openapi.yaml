@@ -66,6 +66,8 @@ paths:
       summary: Guardar una nueva versión de la tarifa y sus recargos
       description: >-
         Envía la tarifa completa con el idTarifa que recibiste al consultar la versión vigente.
+        Usa números JSON sin comillas para el identificador, los importes, los límites y las tasas.
+        El ejemplo cambia el flete base de 45.000 a 50.000 COP y conserva los cinco tramos de recargo.
         El servicio guarda una nueva versión y conserva las anteriores. La respuesta incluye el
         nuevo idTarifa. Si otra persona ya cambió la tarifa, vuelve a consultarla antes de guardar.
       parameters:
@@ -83,7 +85,7 @@ paths:
               $ref: '#/components/schemas/Tarifa'
             example:
               idTarifa: 1
-              precioBase: 46000
+              precioBase: 50000
               kilosBase: 5
               precioKiloExtra: 2000
               volumenMaximo: 1.2
@@ -91,11 +93,20 @@ paths:
               porcentajeIva: 0.19
               recargos:
               - desde: 0
-                hasta: 500000
+                hasta: 100000
                 tasa: 0.01
+              - desde: 100000
+                hasta: 500000
+                tasa: 0.015
               - desde: 500000
-                hasta: 1500000
+                hasta: 750000
+                tasa: 0.025
+              - desde: 750000
+                hasta: 1000000
                 tasa: 0.03
+              - desde: 1000000
+                hasta: 1500000
+                tasa: 0.04
       responses:
         '200':
           description: Nueva versión vigente con su identificador asignado y sus recargos ordenados.
@@ -132,6 +143,8 @@ paths:
       summary: Calcular el precio antes de confirmar la venta
       description: >-
         Calcula el total con la tarifa vigente sin registrar una venta ni reservar una guía.
+        Envía los cinco campos del paquete como números JSON sin comillas.
+        Si el peso o las medidas exceden el rango de cálculo, responde con 400.
         El precio base cubre los kilos incluidos. El peso adicional se cobra proporcionalmente.
         El recargo se aplica al flete y el IVA al subtotal. Cada importe se redondea a dos decimales.
 

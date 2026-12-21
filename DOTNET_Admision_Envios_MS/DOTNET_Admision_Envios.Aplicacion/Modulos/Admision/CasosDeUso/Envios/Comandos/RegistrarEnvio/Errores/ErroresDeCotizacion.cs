@@ -9,6 +9,9 @@ public static class ErroresDeCotizacion
         "Confirma el nuevo valor con el cliente antes de registrar la venta.",
         Datos: new Dictionary<string, object?> { ["cotizacion"] = cobro });
 
+    public static Error DatosInvalidos(string? motivo) => new(TipoError.Validacion, "Datos incorrectos",
+        motivo ?? "Revisa el peso, las medidas y el valor declarado del paquete.");
+
     public static Error PaqueteNoAdmitido(string? motivo) => new(TipoError.ReglaDeNegocio, "Paquete no admitido",
         motivo ?? "Revisa el volumen y el valor declarado del paquete.");
 

@@ -5,7 +5,9 @@ using DOTNET_Seguridad.Api.Seguridad;
 using DOTNET_Seguridad.Dominio.Modulos.Seguridad.Enumeraciones;
 using DOTNET_Seguridad.Persistencia.Contextos;
 using DOTNET_Seguridad.Persistencia.Inicializacion;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -158,5 +160,75 @@ public class SesionPruebas(ApiSeguridad api) : IClassFixture<ApiSeguridad>
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
         Assert.False(respuesta.Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData("sub")]
+    [InlineData("sub", "00000000-0000-0000-0000-000000000000")]
+    [InlineData("sub", "identificador-invalido")]
+    [InlineData("name")]
+    [InlineData("rol")]
+    public async Task UnaSesionFirmadaConIdentidadIncompletaNoDevuelveDatos(string campo, string? valor = null)
+    {
+        var datos = new Dictionary<string, object>
+        {
+            ["sub"] = Guid.NewGuid().ToString(), ["name"] = "ana", ["rol"] = "Operador"
+        };
+        if (valor is null) datos.Remove(campo);
+        else datos[campo] = valor;
+        using var cliente = CrearCliente();
+        cliente.DefaultRequestHeaders.Add("Cookie", $"{SeguridadApi.CookieSesion}={api.TokenDePrueba(datos)}");
+
+        using var respuesta = await cliente.GetAsync(Ruta);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+        Assert.False(respuesta.Headers.Contains("Set-Cookie"));
+        Assert.DoesNotContain("ana", await respuesta.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task UnaSolicitudSinJsonDevuelve415YNoAutorizaConsultarNiCerrarSesion()
+    {
+        using var cliente = CrearCliente();
+        using var respuesta = await cliente.PostAsync(Ruta, new StringContent("texto"));
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, respuesta.StatusCode);
+        Assert.False(respuesta.Headers.Contains("Set-Cookie"));
+        var problema = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Se requiere application/json.", problema.GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync(Ruta)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.DeleteAsync(Ruta)).StatusCode);
+    }
+
+    [Fact]
+    public async Task UnFalloAlLeerLaCuentaQuedaFueraDeLaRespuesta()
+    {
+        await using var instancia = api.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(servicios =>
+                servicios.AddScoped<ContextoLectura>(_ => throw new InvalidOperationException("Detalle interno de conexión"))));
+        using var cliente = instancia.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(ApiSeguridad.Origen) });
+        cliente.DefaultRequestHeaders.Add("Origin", ApiSeguridad.Origen);
+
+        using var respuesta = await cliente.PostAsJsonAsync(Ruta, new { usuario = "ana", clave = api.Clave });
+
+        Assert.Equal(HttpStatusCode.InternalServerError, respuesta.StatusCode);
+        Assert.False(respuesta.Headers.Contains("Set-Cookie"));
+        var problema = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("No se pudo completar la operación.", problema.GetProperty("detail").GetString());
+        Assert.DoesNotContain("Detalle interno", problema.GetRawText());
+    }
+
+    [Fact]
+    public async Task LaDocumentacionSoloEstaDisponibleEnDesarrollo()
+    {
+        using var desarrollo = CrearCliente();
+        Assert.Equal(HttpStatusCode.OK, (await desarrollo.GetAsync("/openapi.yaml")).StatusCode);
+        await using var produccion = api.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var cliente = produccion.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(ApiSeguridad.Origen) });
+        var token = api.TokenDePrueba(new() { ["sub"] = Guid.NewGuid().ToString(), ["name"] = "ana", ["rol"] = "Consulta" });
+        cliente.DefaultRequestHeaders.Add("Cookie", $"{SeguridadApi.CookieSesion}={token}");
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync("/openapi.yaml")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync("/swagger/index.html")).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await cliente.PutAsJsonAsync(Ruta, new { })).StatusCode);
     }
 }
