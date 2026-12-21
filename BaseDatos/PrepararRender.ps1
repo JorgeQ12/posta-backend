@@ -8,7 +8,7 @@ param(
     [switch] $SoloArchivos
 )
 $ErrorActionPreference = 'Stop'
-$raiz = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$raiz = Split-Path -Parent $PSScriptRoot
 $destino = Join-Path $raiz '.local/render'
 $openssl = (Get-Command openssl -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (!$openssl) { $openssl = Join-Path $env:ProgramFiles 'Git\usr\bin\openssl.exe' }
@@ -61,7 +61,7 @@ Write-Host 'Archivos privados en .local/render/seguridad, .local/render/admision
 if ($SoloArchivos) { return }
 
 # Solo el contenedor temporal de psql recibe la clave administrativa por entrada estandar.
-$sql = Join-Path $raiz 'Entorno/Inicializar.sql'
+$sql = Join-Path $PSScriptRoot 'Inicializar.sql'
 $admin = Read-Host 'Clave de posta_admin para la base en Render' -AsSecureString
 $entrada = @([Net.NetworkCredential]::new('', $admin).Password) + $clavesPostgres
 $provision = @'
