@@ -6,6 +6,6 @@ namespace DOTNET_Tarifas_Envios.Api.Endpoints.Tarifas.Tarifas.Consultas;
 
 internal static class ConsultarTarifaVigenteEndpoint
 {
-    public static async Task<IResult> Manejar(IMediator mediador, CancellationToken cancelacion) =>
+    public static async Task<IResult> Manejar(ISender mediador, CancellationToken cancelacion) =>
         (await mediador.Send(new ConsultarTarifaVigenteConsulta(), cancelacion)).ConvertirEnRespuestaHttp();
 }

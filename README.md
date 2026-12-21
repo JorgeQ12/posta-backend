@@ -1,6 +1,7 @@
 <h1 align="center">Posta · Admisión de envíos</h1>
-<p align="center"><strong>Backend · Seguridad, tarifas y admisión</strong></p>
+<p align="center"><strong>Backend de Posta · Seguridad, Tarifas y Admisión</strong></p>
 <p align="center">
+  <a href="https://github.com/JorgeQ12/Angular_Admision_Envios"><img alt="Angular 22" src="https://img.shields.io/badge/Angular-22-DD0031"></a>
   <a href="https://dotnet.microsoft.com/"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4"></a>
   <a href="#arquitectura"><img alt="Arquitectura hexagonal" src="https://img.shields.io/badge/Arquitectura-Hexagonal-166534"></a>
   <a href="https://www.postgresql.org/"><img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-336791"></a>
@@ -9,7 +10,7 @@
   <a href="#inicio">Inicio rápido</a> &nbsp;·&nbsp; <a href="#arquitectura">Arquitectura</a> &nbsp;·&nbsp; <a href="#secuencias">Secuencias</a> &nbsp;·&nbsp; <a href="#api">Contrato HTTP</a> &nbsp;·&nbsp; <a href="#pruebas">Pruebas</a> &nbsp;·&nbsp; <a href="#despliegue">Render</a>
 </p>
 
-Posta permite cotizar paquetes, registrar ventas y recuperar la guía y los datos de facturación de cada envío. Tres microservicios de .NET 10 separan la sesión, las tarifas y la admisión. El [cliente Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) utiliza los importes y direcciones que quedaron registrados en cada venta para imprimir sus documentos.
+Posta cotiza paquetes, registra ventas y conserva los datos originales de cada guía. El backend separa la sesión, las tarifas y la admisión en tres microservicios de .NET 10. El [cliente Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) permite consultar las ventas, imprimir los documentos y publicar cambios de tarifa.
 
 | Para empezar | Dónde ir |
 |---|---|
@@ -18,14 +19,14 @@ Posta permite cotizar paquetes, registrar ventas y recuperar la guía y los dato
 | Entender una venta o un cambio de precio | [Diagramas de secuencia](#secuencias) · [Ejemplos HTTP](#api) |
 | Revisar la implementación | [Estructura del repositorio](#estructura) · [Frontend Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) |
 
-[Configuración](#configuracion) · [Dependencias](#dependencias) · [Diagnóstico](#diagnostico)
+[Configuración](#configuracion) · [Dependencias](#dependencias) · [Diagnóstico](#diagnostico) · [Documentación](#documentacion)
 
 <a id="inicio"></a>
 ## Inicio rápido
 
 ### 1. Preparar las tres API
 
-Clona [posta-backend](https://github.com/JorgeQ12/posta-backend) desde Visual Studio. Usa las herramientas de ASP.NET y el SDK de .NET 10. Necesitas una base PostgreSQL disponible y un par de claves RSA en formato PEM para desarrollo.
+Usa Visual Studio con las herramientas de ASP.NET y el SDK de .NET 10. Prepara una base PostgreSQL, los usuarios de [lectura y escritura](#configuracion) y un par de claves RSA en formato PEM para desarrollo. Las API se conectan con EF Core 10 y Npgsql.
 
 | Servicio | Solución | Plantilla | Perfil y puertos HTTP / HTTPS |
 |---|---|---|---|
@@ -38,24 +39,37 @@ Clona [posta-backend](https://github.com/JorgeQ12/posta-backend) desde Visual St
 3. En Seguridad, define `Operador:Clave` y `Consulta:Clave` para la carga inicial. Conserva los nombres `operador` y `consulta` para seguir los ejemplos.
 
 > [!IMPORTANT]
-> Solo se versiona `appsettings.example.json` por servicio. Guarda las credenciales y claves fuera de Git. [`.gitignore`](.gitignore) excluye los archivos privados, la carpeta `.local/` y los archivos `*.cookies`.
+> Cada API incluye `appsettings.json`, `appsettings.Development.json` y la plantilla `appsettings.example.json`. Guarda las credenciales en `appsettings.Local.json`. [`.gitignore`](.gitignore) excluye ese archivo, las claves, la carpeta `.local/` y los archivos `*.cookies`.
 
 ### 2. Iniciar con Visual Studio
 
-Abre la solución del servicio, selecciona el perfil del proyecto `.Api` y pulsa **F5**. Acepta el certificado HTTPS de desarrollo si Visual Studio lo solicita. El perfil usa `--environment Development --ArchivoPrivado appsettings.Local.json` y abre Swagger. Cada API aplica sus migraciones pendientes y agrega los datos iniciales que falten.
+Abre la solución del servicio, selecciona el perfil del proyecto `.Api` y pulsa **F5**. Acepta el certificado HTTPS de desarrollo si Visual Studio lo solicita. El perfil usa `--environment Development --ArchivoPrivado appsettings.Local.json` y abre Swagger. Con `BaseDatos:Inicializar` en `true`, cada API aplica sus migraciones pendientes y agrega los datos iniciales que falten.
 
 Puedes depurar cada servicio por separado. Para registrar una venta, abre las tres soluciones en instancias distintas de Visual Studio y deja las tres API en ejecución.
+
+<details>
+<summary>Inicio opcional desde la terminal con los mismos perfiles</summary>
+
+Desde la raíz del backend, ejecuta cada comando en una terminal distinta. Los perfiles cargan el archivo privado de su proyecto y configuran los puertos de la tabla anterior.
+
+```powershell
+dotnet run --project DOTNET_Seguridad_MS/DOTNET_Seguridad.Api --launch-profile DOTNET_Seguridad.Api
+dotnet run --project DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api --launch-profile DOTNET_Tarifas_Envios.Api
+dotnet run --project DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api --launch-profile DOTNET_Admision_Envios.Api
+```
+
+</details>
 
 ### 3. Probar una venta
 
 Usa las tres pestañas de Swagger en **el mismo navegador**, siempre con `https://localhost`. La cookie segura se comparte entre los puertos del mismo host.
 
 1. En [Seguridad](https://localhost:62347/swagger/index.html), inicia sesión con `POST /api/v1/sesion` y la cuenta `operador`.
-2. En [Tarifas](https://localhost:62369/swagger/index.html), ejecuta `POST /api/v1/envios/cotizacion`. Con la tarifa inicial, el [ejemplo de 4 kg](#operacion-5) da **$54.085,50**.
-3. En [Admisión](https://localhost:62192/swagger/index.html), consulta las ciudades y registra el envío con `POST /api/v1/envios`. Usa el total de la cotización en `totalAceptado`. Consulta la guía devuelta en `GET /api/v1/envios/{numeroGuia}`.
+2. En [Tarifas](https://localhost:62369/swagger/index.html), [cotiza el paquete](#operacion-5) con `POST /api/v1/envios/cotizacion` y conserva el total.
+3. En [Admisión](https://localhost:62192/swagger/index.html), consulta las ciudades y [busca a cada persona por su documento](#operacion-cliente). Si es su primer envío, completa sus datos. Registra la venta con `POST /api/v1/envios` usando el total en `totalAceptado` y recupera la guía con `GET /api/v1/envios/{numeroGuia}`.
 4. Cierra la sesión en Seguridad con `DELETE /api/v1/sesion`.
 
-Para usar la interfaz de Posta en tu equipo, sigue el [manual de Angular](https://github.com/JorgeQ12/Angular_Admision_Envios). El cliente local distribuye las solicitudes entre los tres perfiles HTTPS.
+Para usar la interfaz, sigue el [inicio local de Angular](https://github.com/JorgeQ12/Angular_Admision_Envios#inicio-local). Su [proxy local](https://github.com/JorgeQ12/Angular_Admision_Envios/blob/main/proxy.conf.mjs) dirige las solicitudes de `https://localhost:4200` a los puertos HTTPS de Visual Studio y adapta el encabezado `Origin` al de cada API.
 
 <a id="arquitectura"></a>
 ## Arquitectura
@@ -63,8 +77,8 @@ Para usar la interfaz de Posta en tu equipo, sigue el [manual de Angular](https:
 | Servicio | Responsabilidad | Solución | Contrato |
 |---|---|---|---|
 | Seguridad | Autentica al usuario, emite la cookie y permite consultar y cerrar la sesión. | [DOTNET_Seguridad_MS](DOTNET_Seguridad_MS/DOTNET_Seguridad_MS.slnx) | [YAML](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/wwwroot/openapi.yaml) |
-| Tarifas | Lee la configuración vigente, valida el paquete y liquida el cobro. | [DOTNET_Tarifas_Envios_MS](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios_MS.slnx) | [YAML](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/wwwroot/openapi.yaml) |
-| Admisión | Consulta ciudades, valida el importe con Tarifas, registra la guía y entrega el reporte. | [DOTNET_Admision_Envios_MS](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios_MS.slnx) | [YAML](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/wwwroot/openapi.yaml) |
+| Tarifas | Publica versiones de la tarifa, valida el paquete y calcula el cobro vigente. | [DOTNET_Tarifas_Envios_MS](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios_MS.slnx) | [YAML](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/wwwroot/openapi.yaml) |
+| Admisión | Consulta ciudades y clientes, valida el importe con Tarifas, registra la guía y entrega el reporte. | [DOTNET_Admision_Envios_MS](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios_MS.slnx) | [YAML](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/wwwroot/openapi.yaml) |
 
 ### Comunicación entre servicios
 
@@ -73,7 +87,7 @@ graph TD
     C["Angular"] -->|HTTPS| W["Servidor local de Angular o Vercel"]
     W -->|Sesión| S["Seguridad"]
     W -->|Tarifa y cotización| T["Tarifas"]
-    W -->|Ciudades, envíos y ventas| A["Admisión"]
+    W -->|Ciudades, clientes, envíos y ventas| A["Admisión"]
     D["Swagger o cURL local"] -->|62347| S
     D -->|62369| T
     D -->|62192| A
@@ -91,11 +105,11 @@ graph TD
 Cada solución organiza el código por capas y funcionalidad. `.Api` adapta las peticiones HTTP mediante Carter. `.Aplicacion` separa comandos y consultas con MediatR y valida entradas con FluentValidation. `.Dominio` contiene los modelos, las reglas y los contratos. `.Persistencia` implementa repositorios de lectura y escritura con EF Core y Ardalis.Specification y coordina los cambios con la unidad de trabajo. Seguridad añade `.Autenticacion` para las claves y los JWT. Admisión añade `.Integracion` para el cliente HTTP de Tarifas.
 
 1. Seguridad autentica al operador y devuelve sus permisos. El navegador conserva el JWT en la cookie `__Host-sesion`.
-2. Tarifas calcula el flete, el recargo y el IVA. Cotizar no consume un número de guía.
-3. Al confirmar, Admisión vuelve a consultar el precio **antes** de abrir la transacción. Si coincide con `totalAceptado`, registra el historial de las personas, el consecutivo, la guía y el cobro en una transacción serializable.
-4. Las reimpresiones usan el historial guardado. Un cambio posterior de dirección o tarifa conserva la información de las ventas ya registradas.
+2. Tarifas consulta la versión vigente al cotizar. Calcula el flete según el peso, aplica el recargo según el valor declarado y suma el IVA. Cotizar no consume un número de guía.
+3. El operador ingresa el tipo y número de documento de cada persona. Admisión devuelve los datos de su última guía para que el operador confirme la dirección y el teléfono. Si la persona es nueva, puede completar el formulario manualmente.
+4. Al confirmar, Admisión vuelve a consultar el precio **antes** de abrir la transacción. Si coincide con `totalAceptado`, registra el historial de las personas, el consecutivo, la guía y el cobro en una transacción serializable.
+5. Las reimpresiones usan los datos guardados al confirmar la venta. Los cambios posteriores de dirección o tarifa conservan el historial de las guías emitidas.
 
-<a id="secuencias"></a>
 ## Diagramas de secuencia
 
 ### De la cotización a la guía
@@ -113,6 +127,12 @@ sequenceDiagram
     T->>BD: Leer valores y rangos vigentes
     BD-->>T: Tarifa y recargos
     T-->>C: Flete, recargo, IVA y total
+    loop Remitente y destinatario
+        C->>A: GET /api/v1/clientes con tipo y número de documento
+        A->>BD: Consultar la última guía del cliente
+        BD-->>A: Datos de la persona si existe
+        A-->>C: 200 · Datos para revisar o 404 · Completar a mano
+    end
     C->>A: Registrar el envío con el total aceptado
     A->>BD: Verificar las ciudades
     A->>T: Volver a cotizar con el JWT del operador
@@ -124,8 +144,40 @@ sequenceDiagram
         A->>BD: Abrir transacción serializable
         A->>BD: Resolver historiales y tomar el siguiente número
         A->>BD: Guardar guía y detalle del cobro
-        BD-->>A: Transacción confirmada
-        A-->>C: 201 · Envío con número de guía
+        alt La venta se confirma
+            BD-->>A: Transacción confirmada
+            A-->>C: 201 · Envío con número de guía
+        else Persiste un conflicto de escritura
+            BD-->>A: Transacción revertida
+            A-->>C: 409 · Revisar el reporte de ventas
+        end
+    end
+```
+
+### Cómo entra en vigor una tarifa
+
+El operador edita la versión que obtuvo con el [GET de la tarifa](#operacion-4). El [PUT](#actualizar-tarifa) comprueba el identificador dentro de la transacción. Si dos operadores parten de la misma versión, el segundo debe revisar lo que publicó el primero.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Angular
+    participant T as Tarifas
+    participant BD as PostgreSQL
+    C->>T: GET /api/v1/tarifas/vigente
+    T->>BD: Consultar la versión más reciente y sus recargos
+    T-->>C: 200 · Tarifa con idTarifa
+    C->>T: PUT /api/v1/tarifas/vigente con la versión consultada
+    T->>BD: Iniciar transacción serializable y comprobar idTarifa
+    alt Versión vigente y escritura confirmada
+        T->>BD: Insertar tarifa y recargos de la nueva versión
+        BD-->>T: Nuevo identificador
+        T-->>C: 200 · Nueva tarifa
+        C->>T: POST /api/v1/envios/cotizacion
+        T->>BD: Leer la versión recién publicada
+        T-->>C: 200 · Desglose y total actualizado
+    else Versión anterior o conflicto al guardar
+        T-->>C: 409 · Volver a consultar y revisar los cambios
     end
 ```
 
@@ -215,10 +267,12 @@ sequenceDiagram
 </details>
 
 <a id="estructura"></a>
-### Estructura del repositorio
+## Estructura del repositorio
+
+El árbol incluye las tres soluciones del backend, sus proyectos de pruebas y los archivos de la raíz. Se excluyen la configuración privada, las cachés y los resultados de compilación. Los [documentos de diseño](#documentacion) y el [cliente Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) se consultan por separado.
 
 <details>
-<summary>Ver el árbol completo de carpetas y archivos versionados</summary>
+<summary>Ver el árbol completo de posta-backend</summary>
 
 ```text
 posta-backend/
@@ -232,6 +286,10 @@ posta-backend/
 │   │   │       │   ├── Consultas/
 │   │   │       │   │   └── ConsultarCiudadesEndpoint.cs
 │   │   │       │   └── CiudadEndpoints.cs
+│   │   │       ├── Clientes/
+│   │   │       │   ├── Consultas/
+│   │   │       │   │   └── ConsultarClienteEndpoint.cs
+│   │   │       │   └── ClienteEndpoints.cs
 │   │   │       ├── Envios/
 │   │   │       │   ├── Comandos/
 │   │   │       │   │   ├── RegistrarEnvioEndpoint.cs
@@ -246,16 +304,25 @@ posta-backend/
 │   │   ├── Errores/
 │   │   │   ├── ManejadorExcepciones.cs
 │   │   │   └── ManejoErrores.cs
+│   │   ├── Peticiones/
+│   │   │   ├── Ciudad.http
+│   │   │   ├── Cliente.http
+│   │   │   ├── Envio.http
+│   │   │   └── Reporte.http
 │   │   ├── Properties/
 │   │   │   └── launchSettings.json
 │   │   ├── Respuestas/
 │   │   │   └── ExtensionesResultado.cs
 │   │   ├── Seguridad/
+│   │   │   ├── IUsuarioActual.cs
 │   │   │   ├── Permisos.cs
-│   │   │   └── SeguridadApi.cs
+│   │   │   ├── SeguridadApi.cs
+│   │   │   └── UsuarioActual.cs
 │   │   ├── wwwroot/
 │   │   │   └── openapi.yaml
+│   │   ├── appsettings.Development.json
 │   │   ├── appsettings.example.json
+│   │   ├── appsettings.json
 │   │   ├── DOTNET_Admision_Envios.Api.csproj
 │   │   └── Program.cs
 │   ├── DOTNET_Admision_Envios.Aplicacion/
@@ -278,6 +345,15 @@ posta-backend/
 │   │   │       │   │           ├── ConsultarCiudadesConsulta.cs
 │   │   │       │   │           ├── ConsultarCiudadesManejador.cs
 │   │   │       │   │           └── ConsultarCiudadesRespuesta.cs
+│   │   │       │   ├── Clientes/
+│   │   │       │   │   └── Consultas/
+│   │   │       │   │       └── ConsultarCliente/
+│   │   │       │   │           ├── Errores/
+│   │   │       │   │           │   └── ErroresConsultaCliente.cs
+│   │   │       │   │           ├── ConsultarClienteConsulta.cs
+│   │   │       │   │           ├── ConsultarClienteManejador.cs
+│   │   │       │   │           ├── ConsultarClienteRespuesta.cs
+│   │   │       │   │           └── ConsultarClienteValidador.cs
 │   │   │       │   ├── Envios/
 │   │   │       │   │   ├── Comandos/
 │   │   │       │   │   │   └── RegistrarEnvio/
@@ -323,7 +399,8 @@ posta-backend/
 │   │   │           │   └── CodigosDeCiudad.cs
 │   │   │           ├── Clientes/
 │   │   │           │   ├── ClientePorDocumento.cs
-│   │   │           │   └── HistorialPorDatos.cs
+│   │   │           │   ├── HistorialPorDatos.cs
+│   │   │           │   └── UltimosDatosDelCliente.cs
 │   │   │           ├── Envios/
 │   │   │           │   ├── ConsecutivoDeGuia.cs
 │   │   │           │   └── EnvioPorNumero.cs
@@ -381,9 +458,9 @@ posta-backend/
 │   │   ├── Migraciones/
 │   │   │   ├── 20261220203340_InicialAdmision.cs
 │   │   │   ├── 20261220203340_InicialAdmision.Designer.cs
+│   │   │   ├── 20261221002000_NumeroGuiaComoTexto.cs
+│   │   │   ├── 20261221002000_NumeroGuiaComoTexto.Designer.cs
 │   │   │   └── ContextoEscrituraModelSnapshot.cs
-│   │   ├── Opciones/
-│   │   │   └── OpcionesConexion.cs
 │   │   ├── Repositorios/
 │   │   │   ├── RepositorioEscritura.cs
 │   │   │   └── RepositorioLectura.cs
@@ -426,6 +503,8 @@ posta-backend/
 │   │   ├── Errores/
 │   │   │   ├── ManejadorExcepciones.cs
 │   │   │   └── ManejoErrores.cs
+│   │   ├── Peticiones/
+│   │   │   └── Sesion.http
 │   │   ├── Properties/
 │   │   │   └── launchSettings.json
 │   │   ├── Respuestas/
@@ -435,7 +514,9 @@ posta-backend/
 │   │   │   └── SesionNavegador.cs
 │   │   ├── wwwroot/
 │   │   │   └── openapi.yaml
+│   │   ├── appsettings.Development.json
 │   │   ├── appsettings.example.json
+│   │   ├── appsettings.json
 │   │   ├── DOTNET_Seguridad.Api.csproj
 │   │   └── Program.cs
 │   ├── DOTNET_Seguridad.Aplicacion/
@@ -454,8 +535,7 @@ posta-backend/
 │   │   │       │       ├── Comandos/
 │   │   │       │       │   ├── CerrarSesion/
 │   │   │       │       │   │   ├── CerrarSesionComando.cs
-│   │   │       │       │   │   ├── CerrarSesionManejador.cs
-│   │   │       │       │   │   └── CerrarSesionRespuesta.cs
+│   │   │       │       │   │   └── CerrarSesionManejador.cs
 │   │   │       │       │   └── IniciarSesion/
 │   │   │       │       │       ├── Dtos/
 │   │   │       │       │       │   ├── CredencialUsuarioDto.cs
@@ -468,8 +548,6 @@ posta-backend/
 │   │   │       │       │       └── IniciarSesionValidador.cs
 │   │   │       │       └── Consultas/
 │   │   │       │           └── ConsultarSesion/
-│   │   │       │               ├── Dtos/
-│   │   │       │               │   └── SesionActualDto.cs
 │   │   │       │               ├── Errores/
 │   │   │       │               │   └── ErroresConsultaSesion.cs
 │   │   │       │               ├── ConsultarSesionConsulta.cs
@@ -526,7 +604,6 @@ posta-backend/
 │   │   │   ├── 20261220223130_AgregarRolUsuario.Designer.cs
 │   │   │   └── ContextoEscrituraModelSnapshot.cs
 │   │   ├── Opciones/
-│   │   │   ├── OpcionesConexion.cs
 │   │   │   └── OpcionesCuenta.cs
 │   │   ├── Repositorios/
 │   │   │   ├── RepositorioEscritura.cs
@@ -556,12 +633,17 @@ posta-backend/
 │   │   │       │   │   └── CotizarEnvioEndpoint.cs
 │   │   │       │   └── EnvioEndpoints.cs
 │   │   │       └── Tarifas/
+│   │   │           ├── Comandos/
+│   │   │           │   └── ActualizarTarifaVigenteEndpoint.cs
 │   │   │           ├── Consultas/
 │   │   │           │   └── ConsultarTarifaVigenteEndpoint.cs
 │   │   │           └── TarifaEndpoints.cs
 │   │   ├── Errores/
 │   │   │   ├── ManejadorExcepciones.cs
 │   │   │   └── ManejoErrores.cs
+│   │   ├── Peticiones/
+│   │   │   ├── Envio.http
+│   │   │   └── Tarifa.http
 │   │   ├── Properties/
 │   │   │   └── launchSettings.json
 │   │   ├── Respuestas/
@@ -572,7 +654,9 @@ posta-backend/
 │   │   │   └── SeguridadApi.cs
 │   │   ├── wwwroot/
 │   │   │   └── openapi.yaml
+│   │   ├── appsettings.Development.json
 │   │   ├── appsettings.example.json
+│   │   ├── appsettings.json
 │   │   ├── DOTNET_Tarifas_Envios.Api.csproj
 │   │   └── Program.cs
 │   ├── DOTNET_Tarifas_Envios.Aplicacion/
@@ -597,11 +681,15 @@ posta-backend/
 │   │   │       │   │           ├── CotizarEnvioRespuesta.cs
 │   │   │       │   │           └── CotizarEnvioValidador.cs
 │   │   │       │   └── Tarifas/
+│   │   │       │       ├── Comandos/
+│   │   │       │       │   └── ActualizarTarifaVigente/
+│   │   │       │       │       ├── ActualizarTarifaVigenteComando.cs
+│   │   │       │       │       ├── ActualizarTarifaVigenteManejador.cs
+│   │   │       │       │       └── ActualizarTarifaVigenteValidador.cs
 │   │   │       │       └── Consultas/
 │   │   │       │           └── ConsultarTarifaVigente/
 │   │   │       │               ├── ConsultarTarifaVigenteConsulta.cs
-│   │   │       │               ├── ConsultarTarifaVigenteManejador.cs
-│   │   │       │               └── ConsultarTarifaVigenteRespuesta.cs
+│   │   │       │               └── ConsultarTarifaVigenteManejador.cs
 │   │   │       ├── Comunes/
 │   │   │       │   └── Dtos/
 │   │   │       │       ├── IdentificadorRecargoDto.cs
@@ -609,6 +697,7 @@ posta-backend/
 │   │   │       │       └── TarifaVigenteDto.cs
 │   │   │       └── Especificaciones/
 │   │   │           └── Tarifas/
+│   │   │               ├── IdTarifaVigenteEspecificacion.cs
 │   │   │               ├── RecargosInicialesEspecificacion.cs
 │   │   │               ├── TarifaPorIdEspecificacion.cs
 │   │   │               └── TarifaVigenteEspecificacion.cs
@@ -648,8 +737,6 @@ posta-backend/
 │   │   │   ├── 20261220203238_CrearTarifas.cs
 │   │   │   ├── 20261220203238_CrearTarifas.Designer.cs
 │   │   │   └── ContextoEscrituraModelSnapshot.cs
-│   │   ├── Opciones/
-│   │   │   └── OpcionesConexion.cs
 │   │   ├── Repositorios/
 │   │   │   ├── RepositorioEscritura.cs
 │   │   │   └── RepositorioLectura.cs
@@ -679,7 +766,7 @@ posta-backend/
 
 ### Conexiones y permisos
 
-Las plantillas usan PostgreSQL 17 en `127.0.0.1:5432` y la base `admision_envios` como ejemplo. La base y sus usuarios deben existir antes de iniciar las API. Ajusta servidor, puerto, base, usuarios y contraseñas según tu instalación.
+Las plantillas apuntan a PostgreSQL en `127.0.0.1:5432` y usan la base `admision_envios`. Crea la base y sus usuarios antes de iniciar las API. Ajusta los datos de conexión a tu instalación. Los tres servicios pueden compartir la base porque cada uno administra sus tablas y migraciones en su propio esquema.
 
 | Esquema | Lectura | Escritura y migraciones | Tablas de negocio |
 |---|---|---|---|
@@ -696,15 +783,24 @@ Ejemplo parcial para Admisión. Sustituye los marcadores en tu archivo privado.
 ```json
 {
   "ConnectionStrings": {
-    "Lectura": "Host=127.0.0.1;Port=5432;Database=admision_envios;Username=lectura_admision;Password=<clave-lectura>",
-    "Escritura": "Host=127.0.0.1;Port=5432;Database=admision_envios;Username=app_admision;Password=<clave-escritura>"
+    "Lectura": "Host=127.0.0.1;Port=5432;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_admision;Password=TU_CLAVE_LOCAL",
+    "Escritura": "Host=127.0.0.1;Port=5432;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_admision;Password=TU_CLAVE_LOCAL"
   }
 }
 ```
 
 ### Configuración de cada servicio
 
-`ArchivoPrivado` indica el JSON que la API lee al arrancar. La ruta del perfil de Visual Studio se resuelve desde el directorio del proyecto `.Api`. Reinicia el servicio al editar el archivo.
+En Visual Studio, expande `appsettings.json` dentro de cada proyecto `.Api`. Los archivos están en la misma carpeta. Al arrancar, los valores del último archivo cargado tienen prioridad.
+
+| Archivo | Uso |
+| --- | --- |
+| `appsettings.json` | Configuración común. Es el único JSON de configuración que se incluye en la imagen de Docker. |
+| `appsettings.Development.json` | Direcciones de desarrollo y opciones locales de HTTPS. Se carga con el perfil de Visual Studio. |
+| `appsettings.Local.json` | Configuración privada. El perfil la carga al final con `--ArchivoPrivado` desde la carpeta del proyecto. Render usa su propio archivo privado. |
+| `appsettings.example.json` | Plantilla completa para crear el archivo privado. La aplicación no la carga al arrancar. |
+
+Reinicia el servicio después de modificar el archivo privado.
 
 | Propiedad | Servicio | Valor local o propósito |
 |---|---|---|
@@ -718,7 +814,9 @@ Ejemplo parcial para Admisión. Sustituye los marcadores en tu archivo privado.
 | `Logging:LogLevel` | Todos | Nivel de registro general, de ASP.NET Core y de EF Core. |
 | `HttpsEnProxy` y `Kestrel:Endpoints:Http:Url` | Todos en Render | [Terminación HTTPS y puerto interno](#despliegue). |
 
-La carga inicial crea las cuentas configuradas, la tarifa con cinco rangos, 32 capitales y el consecutivo de guías. La primera venta en una base nueva recibe la guía `1000001`. Los siguientes arranques conservan los datos existentes. Para cambiar la contraseña de una cuenta existente se necesita actualizar su credencial en la base, ya que la carga inicial solo crea las cuentas que falten.
+Al iniciar por primera vez, Seguridad crea las cuentas configuradas, Tarifas carga la versión `1` con cinco rangos y Admisión registra 32 capitales y el consecutivo `GUIA`. La primera venta recibe el número `1000001`. La inicialización conserva los datos existentes. Cambiar `Clave` en el archivo privado no reemplaza la contraseña de una cuenta ya creada.
+
+La API entrega `numeroGuia` como texto. Si ya hay ventas, la [migración de Admisión](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Persistencia/Migraciones/20261221002000_NumeroGuiaComoTexto.cs) convierte la guía y la referencia de su cobro a `varchar(19)` en la misma transacción. El consecutivo sigue siendo numérico y conserva su último valor.
 
 ### Sesión y permisos
 
@@ -733,25 +831,26 @@ Seguridad guarda el hash de cada contraseña. El navegador conserva el JWT en la
 
 ## Contrato HTTP
 
-Las tres API utilizan Minimal APIs con Carter. Cada módulo registra sus rutas en `AddRoutes`. La columna de responsable identifica la clase que cumple el papel de controlador. Las respuestas de negocio son objetos o listas JSON directos. Los errores se expresan como `ProblemDetails` y pueden incluir `errors` por campo.
+Las tres API usan Minimal APIs con Carter. Cada módulo registra sus rutas en `AddRoutes`. Las respuestas de negocio devuelven objetos o listas JSON. Los errores de validación pueden incluir `errors` por campo y los conflictos de negocio se detallan en `ProblemDetails`.
 
 ### Operaciones disponibles
 
 Cada ruta enlaza con su ejemplo de uso. Despliega la operación para consultar el contrato completo y el comando de cURL.
 
-Hay diez operaciones de negocio. Cada API también expone `/salud`. Los perfiles de desarrollo habilitan `/openapi.yaml` y `/swagger/index.html`. Admisión reutiliza la cotización de Tarifas al registrar una venta.
+El contrato incluye once operaciones de negocio y nueve rutas de servicio. Cada API expone `/salud` y, en desarrollo, `/openapi.yaml` y `/swagger/index.html`. Admisión reutiliza la cotización de Tarifas al registrar una venta.
 
 | Método | Ruta | Servicio y responsable | Función | Autorización | Entrada | Respuesta |
 |---|---|---|---|---|---|---|
 | `POST` | [`/api/v1/sesion`](#operacion-1) | Seguridad · `SesionEndpoints` | Valida el hash de la contraseña y entrega la cookie de sesión. | Pública | Usuario y clave | `200` Sesión |
 | `GET` | [`/api/v1/sesion`](#operacion-2) | Seguridad · `SesionEndpoints` | Recupera usuario, vencimiento, rol y permisos. | Sesión válida | Sin cuerpo | `200` Sesión |
 | `GET` | [`/api/v1/ciudades`](#operacion-3) | Admisión · `CiudadEndpoints` | Lista las ciudades por nombre. | Sesión con `envios.leer` | Sin cuerpo | `200` Ciudades |
-| `GET` | [`/api/v1/tarifas/vigente`](#operacion-4) | Tarifas · `TarifaEndpoints` | Devuelve precios, límites, IVA y rangos de recargo. | Sesión con `tarifas.leer` | Sin cuerpo | `200` Tarifa |
-| `PUT` | [`/api/v1/tarifas/vigente`](#actualizar-tarifa) | Tarifas · `TarifaEndpoints` | Publica una versión con todos los recargos. | Sesión con `tarifas.editar` | Tarifa e identificador de origen | `200` Tarifa vigente |
+| `GET` | [`/api/v1/clientes`](#operacion-cliente) | Admisión · `ClienteEndpoints` | Recupera los últimos datos del cliente. | Sesión con `envios.registrar` | Tipo y número de documento | `200` Cliente o `404` |
+| `GET` | [`/api/v1/tarifas/vigente`](#operacion-4) | Tarifas · `TarifaEndpoints` | Devuelve la versión, los precios, los límites, el IVA y los recargos. | Sesión con `tarifas.leer` | Sin cuerpo | `200` Tarifa |
+| `PUT` | [`/api/v1/tarifas/vigente`](#actualizar-tarifa) | Tarifas · `TarifaEndpoints` | Publica una versión con todos los recargos. | Sesión con `tarifas.editar` | Tarifa e identificador de origen | `200` Tarifa vigente o `409` por edición simultánea |
 | `POST` | [`/api/v1/envios/cotizacion`](#operacion-5) | Tarifas · `EnvioEndpoints` | Calcula el precio sin registrar una guía. | Sesión con `tarifas.leer` | Paquete | `200` Cotización |
-| `POST` | [`/api/v1/envios`](#operacion-6) | Admisión · `EnvioEndpoints` | Revalida el cobro y asigna una guía al registrar la venta. | Sesión con `envios.registrar` | Personas, paquete y total | `201` Envío |
-| `GET` | [`/api/v1/envios/{numeroGuia}`](#operacion-7) | Admisión · `EnvioEndpoints` | Recupera los datos originales de la venta. | Sesión con `envios.leer` | Número en la ruta | `200` Envío |
-| `GET` | [`/api/v1/reportes/ventas`](#operacion-8) | Admisión · `ReporteEndpoints` | Lista las ventas por número de guía descendente. | Sesión con `ventas.leer` | Página y tamaño | `200` Página de ventas |
+| `POST` | [`/api/v1/envios`](#operacion-6) | Admisión · `EnvioEndpoints` | Revalida el cobro y asigna una guía al registrar la venta. | Sesión con `envios.registrar` | Personas, paquete y total | `201` Envío o `409` por cambio de precio o venta simultánea |
+| `GET` | [`/api/v1/envios/{numeroGuia}`](#operacion-7) | Admisión · `EnvioEndpoints` | Recupera los datos originales de la venta. | Sesión con `envios.leer` | Guía en la ruta (`string`) | `200` Envío |
+| `GET` | [`/api/v1/reportes/ventas`](#operacion-8) | Admisión · `ReporteEndpoints` | Lista las ventas por número de guía descendente. | Sesión con `ventas.leer` | Página, tamaño y prefijo de guía opcional | `200` Página de ventas |
 | `DELETE` | [`/api/v1/sesion`](#operacion-9) | Seguridad · `SesionEndpoints` | Retira la cookie del navegador. | Sesión válida | Sin cuerpo | `204` Sin cuerpo |
 | `GET` | [`/salud`](#operacion-10) | Seguridad · `Program.cs` | Comprobar salud | Pública | Sin cuerpo | `200` `text/plain` |
 | `GET` | [`/salud`](#operacion-11) | Tarifas · `Program.cs` | Comprobar salud | Pública | Sin cuerpo | `200` `text/plain` |
@@ -776,7 +875,7 @@ read -r -s -p 'Clave local de operador: ' CLAVE_OPERADOR
 printf '\n'
 ```
 
-Ejecuta las operaciones de negocio en orden, en la misma terminal. La primera guarda la cookie en `sesion.cookies`, archivo excluido de Git. Trátalo como una credencial. Los números de guía, fechas e importes son ilustrativos.
+Ejecuta los comandos en la misma terminal. El inicio de sesión guarda la cookie en `sesion.cookies`, archivo excluido de Git. Trátalo como una credencial. Los ejemplos de venta parten de la tarifa inicial. Deja el [PUT opcional](#actualizar-tarifa) para después de consultar la primera guía y antes de cerrar sesión. Los números de guía, fechas e importes son ilustrativos.
 
 Si prefieres Postman, importa los [contratos por servicio](#arquitectura) y conserva las cookies entre llamadas. En POST, PUT y DELETE envía `Origin` con el origen HTTPS de la API que recibe la petición, incluido su puerto.
 
@@ -790,14 +889,14 @@ Si prefieres Postman, importa los [contratos por servicio](#arquitectura) y cons
 
 **Autorización** · Acceso público con encabezado `Origin` del navegador.
 
-Valida el hash de la contraseña y entrega la cookie de sesión. El ejemplo identifica la variable que contiene la clave local. Las credenciales incorrectas devuelven `401`. El cuerpo devuelve los datos de la sesión y la cabecera `Set-Cookie` lleva el JWT.
+Comprueba el usuario y la contraseña. Sustituye `TU_CLAVE_LOCAL` por el valor de `Operador:Clave` al usar Swagger o Postman. El ejemplo de cURL usa el valor introducido en la terminal. Si las credenciales son incorrectas, la API devuelve `401`. Al ingresar, el cuerpo devuelve los datos de la sesión y el encabezado `Set-Cookie` lleva el JWT.
 
 **Entrada**
 
 ```json
 {
   "usuario": "operador",
-  "clave": "${CLAVE_OPERADOR}"
+  "clave": "TU_CLAVE_LOCAL"
 }
 ```
 
@@ -935,6 +1034,43 @@ curl -sS -X GET "https://localhost:62192/api/v1/ciudades" \
 
 </details>
 
+<a id="operacion-cliente"></a>
+<details>
+<summary><code>GET /api/v1/clientes</code> &nbsp; <strong>Consultar un cliente por documento</strong></summary>
+
+**`GET /api/v1/clientes`** · Admisión · [ClienteEndpoints](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Endpoints/Admision/Clientes/ClienteEndpoints.cs) · `ConsultarClienteEndpoint.Manejar`
+
+**Autorización** · Sesión con `envios.registrar`.
+
+**Entrada** · Los parámetros `tipoDocumento` y `documento` son obligatorios. Conserva los ceros iniciales. La consulta toma la guía de mayor número donde aparece el cliente. Si figura en ambos roles en esa guía, devuelve los datos del remitente.
+
+**cURL**
+
+```bash
+curl -sS -X GET "https://localhost:62192/api/v1/clientes?tipoDocumento=CC&documento=1000000001" \
+  -b sesion.cookies \
+  -H "Accept: application/json"
+```
+
+**Respuesta `200 OK`** tras [registrar el envío](#operacion-6).
+
+```json
+{
+  "tipoDocumento": "CC",
+  "documento": "1000000001",
+  "primerNombre": "Ana",
+  "primerApellido": "Díaz",
+  "telefono": "3000000001",
+  "idCiudad": "11001",
+  "nombreCiudad": "Bogotá",
+  "direccion": "Calle 10 # 15-20"
+}
+```
+
+Un `400` indica un documento inválido. Si no hay ventas previas, el servicio responde `404` y el operador completa los campos. El cliente se guarda al confirmar el envío.
+
+</details>
+
 <a id="operacion-4"></a>
 <details>
 <summary><code>GET /api/v1/tarifas/vigente</code> &nbsp; <strong>Consultar la tarifa vigente</strong></summary>
@@ -943,7 +1079,7 @@ curl -sS -X GET "https://localhost:62192/api/v1/ciudades" \
 
 **Autorización** · Sesión con `tarifas.leer`.
 
-Devuelve precios, límites, IVA y rangos de recargo. Cada rango excluye `desde` e incluye `hasta`. Las tasas son fracciones y el recargo se aplica al flete. Los valores siguientes corresponden a la tarifa inicial.
+El campo `idTarifa` identifica la versión vigente. Consérvalo para [publicar cambios](#actualizar-tarifa). Cada rango excluye `desde` e incluye `hasta`. Las tasas son fracciones y el recargo se aplica al flete. Los valores siguientes corresponden a la tarifa inicial.
 
 **Entrada** · Sin cuerpo ni parámetros.
 
@@ -1000,19 +1136,78 @@ curl -sS -X GET "https://localhost:62369/api/v1/tarifas/vigente" \
 
 <a id="actualizar-tarifa"></a>
 <details>
-<summary><code>PUT /api/v1/tarifas/vigente</code> &nbsp; <strong>Actualizar la tarifa</strong></summary>
+<summary><code>PUT /api/v1/tarifas/vigente</code> &nbsp; <strong>Publicar una nueva tarifa</strong></summary>
 
-El operador envía el objeto completo del GET con el `idTarifa` que recibió. Los porcentajes viajan como fracciones. Los tramos cubren de cero a `valorMaximo` sin cruces ni vacíos. Se guarda una nueva versión con todos sus recargos en una sola transacción.
+**`PUT /api/v1/tarifas/vigente`** · Tarifas · [TarifaEndpoints](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Endpoints/Tarifas/Tarifas/TarifaEndpoints.cs) · `ActualizarTarifaVigenteEndpoint.Manejar`
 
-El servidor responde `200` con la nueva tarifa y su identificador. Las cotizaciones siguientes usan esa versión. Si otro operador publicó cambios durante la edición, el servidor responde `409`. Recarga la tarifa y revisa los valores antes de enviarlos otra vez. Un `403` indica que la cuenta carece del permiso `tarifas.editar` o que el origen no está permitido.
+**Autorización** · Sesión con `tarifas.editar` y encabezado `Origin` del navegador.
 
-Para actualizar precios en local, guarda el JSON del GET anterior en `tarifa.json`, conserva el identificador y edita los importes que quieras cambiar.
+Envía la tarifa completa que recibiste en el [GET](#operacion-4), incluido su `idTarifa`. Modifica los valores que necesites. Tarifas comprueba la versión y guarda la nueva tarifa con sus recargos en una sola transacción. Cada cotización posterior consulta la versión vigente.
+
+**Entrada** · En este ejemplo la tarifa consultada tiene `idTarifa: 1`. Solo cambia el precio base, de $45.000 a $50.000. El IVA y las tasas van de 0 a 1. Los rangos deben cubrir desde cero hasta `valorMaximo` sin vacíos ni cruces.
+
+```json
+{
+  "idTarifa": 1,
+  "precioBase": 50000,
+  "kilosBase": 5,
+  "precioKiloExtra": 2000,
+  "volumenMaximo": 1.2,
+  "valorMaximo": 1500000,
+  "porcentajeIva": 0.19,
+  "recargos": [
+    {"desde": 0, "hasta": 100000, "tasa": 0.01},
+    {"desde": 100000, "hasta": 500000, "tasa": 0.015},
+    {"desde": 500000, "hasta": 750000, "tasa": 0.025},
+    {"desde": 750000, "hasta": 1000000, "tasa": 0.03},
+    {"desde": 1000000, "hasta": 1500000, "tasa": 0.04}
+  ]
+}
+```
+
+**Respuesta `200 OK`** · El servidor asigna el nuevo identificador. Conserva el que recibas en la respuesta.
+
+```json
+{
+  "idTarifa": 2,
+  "precioBase": 50000,
+  "kilosBase": 5,
+  "precioKiloExtra": 2000,
+  "volumenMaximo": 1.2,
+  "valorMaximo": 1500000,
+  "porcentajeIva": 0.19,
+  "recargos": [
+    {"desde": 0, "hasta": 100000, "tasa": 0.01},
+    {"desde": 100000, "hasta": 500000, "tasa": 0.015},
+    {"desde": 500000, "hasta": 750000, "tasa": 0.025},
+    {"desde": 750000, "hasta": 1000000, "tasa": 0.03},
+    {"desde": 1000000, "hasta": 1500000, "tasa": 0.04}
+  ]
+}
+```
+
+**cURL** · El comando modifica los precios de la base local. Úsalo solo si la tarifa vigente corresponde al ejemplo. Si ya tiene otra versión, consulta sus valores y revisa qué quieres modificar antes de enviar el cuerpo completo.
 
 ```bash
 curl -sS -X PUT "https://localhost:62369/api/v1/tarifas/vigente" \
-  -H "Origin: https://localhost:62369" -H "Content-Type: application/json" \
-  -b sesion.cookies --data-binary @tarifa.json
+  -b sesion.cookies \
+  -H "Origin: https://localhost:62369" \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  --data-binary '{"idTarifa":1,"precioBase":50000,"kilosBase":5,"precioKiloExtra":2000,"volumenMaximo":1.2,"valorMaximo":1500000,"porcentajeIva":0.19,"recargos":[{"desde":0,"hasta":100000,"tasa":0.01},{"desde":100000,"hasta":500000,"tasa":0.015},{"desde":500000,"hasta":750000,"tasa":0.025},{"desde":750000,"hasta":1000000,"tasa":0.03},{"desde":1000000,"hasta":1500000,"tasa":0.04}]}'
 ```
+
+**Respuesta `409 Conflict`** · Otro operador guardó una versión más reciente o hubo un conflicto de escritura. Vuelve a consultar la tarifa, compara los valores y confirma los cambios antes de reintentarlo.
+
+```json
+{
+  "title": "La tarifa cambió",
+  "status": 409,
+  "detail": "Consulta la tarifa vigente y revisa los cambios antes de guardar de nuevo."
+}
+```
+
+Un `400` indica datos inválidos, como rangos incompletos o un identificador ausente. Un `403` indica falta del permiso `tarifas.editar` o un origen no permitido.
 
 </details>
 
@@ -1024,7 +1219,7 @@ curl -sS -X PUT "https://localhost:62369/api/v1/tarifas/vigente" \
 
 **Autorización** · Sesión con `tarifas.leer` y encabezado `Origin` del navegador.
 
-Calcula el precio sin registrar una guía. El peso se expresa en kg, las tres dimensiones en metros y el valor en COP. Todos deben ser positivos. El servicio devuelve `422` al superar el volumen o valor permitido. Esta ruta es la única que también acepta el JWT del operador mediante `Authorization: Bearer` en la llamada interna desde Admisión, sin cookie. Mezclar ambas credenciales produce `400`.
+Calcula el precio sin registrar una guía. Expresa el peso en kilogramos, las dimensiones en metros y `valorDeclarado` en pesos colombianos enteros. Todos deben ser positivos. El servicio devuelve `400` por valores inválidos y `422` si se supera el volumen o el valor permitido. Esta ruta también acepta el JWT del operador mediante `Authorization: Bearer` cuando Admisión cotiza sin cookie. Mezclar ambas credenciales produce `400`.
 
 **Entrada**
 
@@ -1078,7 +1273,12 @@ curl -sS -X POST "https://localhost:62369/api/v1/envios/cotizacion" \
 
 **Autorización** · Sesión con `envios.registrar` y encabezado `Origin` del navegador.
 
-Revalida el cobro y asigna una guía al registrar la venta. Usa el total aceptado tras la cotización. El operador se identifica mediante la sesión. Los tipos `CC` y `NIT` exigen dígitos, `CE` y `Pasaporte` admiten también letras. Cada nombre y apellido va por separado. Omite los segundos nombres o apellidos vacíos. Envía el teléfono como texto numérico y los códigos del catálogo de ciudades. Cada ejecución satisfactoria de este comando crea una venta real en la base local.
+Admisión obtiene el operador de la sesión y vuelve a cotizar antes de asignar una guía. Envía el importe que aceptó el cliente en `totalAceptado`. Cada solicitud que termine en `201` crea una venta.
+
+- Los tipos `CC` y `NIT` exigen dígitos. `CE` y `Pasaporte` admiten también letras de la A a la Z.
+- Envía cada nombre y apellido por separado, solo con letras. Puedes omitir `segundoNombre` y `segundoApellido` cuando no correspondan.
+- Usa texto numérico para el teléfono y los códigos del [catálogo de ciudades](#operacion-3). El paquete conserva las unidades de la [cotización](#operacion-5).
+- Admisión compara el total aceptado con el nuevo total. El cuerpo de registro no incluye `idTarifa`.
 
 **Entrada**
 
@@ -1117,7 +1317,7 @@ Revalida el cobro y asigna una guía al registrar la venta. Usa el total aceptad
 
 ```json
 {
-  "numeroGuia": 1000001,
+  "numeroGuia": "1000001",
   "fechaCreacion": "2026-12-20T18:00:00Z",
   "remitente": {
     "tipoDocumento": "CC",
@@ -1170,7 +1370,7 @@ curl -sS -X POST "https://localhost:62192/api/v1/envios" \
   --data-binary '{"remitente":{"tipoDocumento":"CC","documento":"1000000001","primerNombre":"Ana","primerApellido":"Díaz","telefono":"3000000001","idCiudad":"11001","direccion":"Calle 10 # 15-20"},"destinatario":{"tipoDocumento":"CC","documento":"1000000002","primerNombre":"Luis","primerApellido":"Vega","telefono":"3000000002","idCiudad":"05001","direccion":"Carrera 15 # 8-30"},"paquete":{"peso":4,"largo":0.4,"ancho":0.3,"alto":0.2,"valorDeclarado":80000},"totalAceptado":54085.5}'
 ```
 
-Si la tarifa cambió, Admisión responde `409 Conflict` y conserva el consecutivo. Muestra el nuevo precio y vuelve a enviar la solicitud con el nuevo `totalAceptado` únicamente cuando el cliente lo acepte. Si Tarifas no está disponible, Admisión devuelve `503`.
+**Respuesta `409 Conflict` con `cotizacion`** · El total cambió. Admisión conserva el consecutivo. Muestra el nuevo desglose y vuelve a enviar la solicitud con el nuevo `totalAceptado` solo cuando el cliente lo confirme. Este ejemplo corresponde al [cambio del precio base a $50.000](#actualizar-tarifa).
 
 ```json
 {
@@ -1190,6 +1390,18 @@ Si la tarifa cambió, Admisión responde `409 Conflict` y conserva el consecutiv
 }
 ```
 
+**Respuesta `409 Conflict` sin `cotizacion`** · Otra venta entró en conflicto con la escritura. Revisa el [reporte de ventas](#operacion-8) antes de intentar registrar el envío de nuevo.
+
+```json
+{
+  "title": "Venta sin confirmar",
+  "status": 409,
+  "detail": "Otra venta se registró al mismo tiempo. Revisa el reporte de ventas antes de volver a confirmar."
+}
+```
+
+Si el paquete excede los límites vigentes, Admisión devuelve `422`. Si no puede confirmar el precio con Tarifas, devuelve `503`.
+
 </details>
 
 <a id="operacion-7"></a>
@@ -1202,13 +1414,13 @@ Si la tarifa cambió, Admisión responde `409 Conflict` y conserva el consecutiv
 
 Recupera los datos originales de la venta. Permite volver a imprimir la guía y la factura del remitente sin recalcular la tarifa. Si la guía no existe, devuelve `404`.
 
-**Entrada** · El segmento `numeroGuia` es un entero. Usa el número devuelto al registrar el envío, por ejemplo `1000001`. La petición no lleva cuerpo.
+**Entrada** · Usa el `numeroGuia` que devuelve el registro. Es una cadena de dígitos entre `1000001` y `9223372036854775807`, sin ceros iniciales. Conserva ese texto al construir la ruta. La petición no lleva cuerpo.
 
 **Respuesta `200 OK`**
 
 ```json
 {
-  "numeroGuia": 1000001,
+  "numeroGuia": "1000001",
   "fechaCreacion": "2026-12-20T18:00:00Z",
   "remitente": {
     "tipoDocumento": "CC",
@@ -1270,7 +1482,7 @@ curl -sS -X GET "https://localhost:62192/api/v1/envios/1000001" \
 
 Lista las ventas por número de guía descendente. Cada venta ocupa una fila. Una página sin resultados devuelve `ventas: []`. Utiliza `numeroGuia` para obtener el detalle de impresión.
 
-**Entrada** · Consulta `?pagina=1&tamano=20`. Son parámetros enteros opcionales, mayores que cero. Los valores del ejemplo son los predeterminados. La petición no lleva cuerpo.
+**Entrada** · Los parámetros `pagina` y `tamano` son enteros positivos y sus valores predeterminados son 1 y 20. Para ver las guías que empiezan por 100, usa `?pagina=1&tamano=20&prefijoGuia=100`. Omite `prefijoGuia` para listar todas las ventas. El prefijo admite entre 3 y 19 dígitos, sin ceros iniciales y hasta el máximo del consecutivo, `9223372036854775807`.
 
 **Respuesta `200 OK`**
 
@@ -1281,7 +1493,7 @@ Lista las ventas por número de guía descendente. Cada venta ocupa una fila. Un
   "totalRegistros": 1,
   "ventas": [
     {
-      "numeroGuia": 1000001,
+      "numeroGuia": "1000001",
       "fechaCreacion": "2026-12-20T18:00:00Z",
       "origen": {
         "ciudad": "Bogotá",
@@ -1301,7 +1513,7 @@ Lista las ventas por número de guía descendente. Cada venta ocupa una fila. Un
 **cURL**
 
 ```bash
-curl -sS -X GET "https://localhost:62192/api/v1/reportes/ventas?pagina=1&tamano=20" \
+curl -sS -X GET "https://localhost:62192/api/v1/reportes/ventas?pagina=1&tamano=20&prefijoGuia=100" \
   -b sesion.cookies \
   -H "Accept: application/json"
 ```
@@ -1489,13 +1701,25 @@ dotnet test DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios_MS.slnx -c Release
 dotnet test DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios_MS.slnx -c Release
 ```
 
-| Solución | Casos comprobados |
+| Solución | Cobertura de las pruebas incluidas |
 |---|---|
 | Seguridad | Credenciales, sesión HTTP, permisos y persistencia de cuentas. |
 | Tarifas | Cálculo de flete y recargos, límites, respuestas HTTP y persistencia de parámetros. |
 | Admisión | Registro de guías, autorización, cliente de Tarifas, modelo PostgreSQL y separación de conexiones. |
 
 Las pruebas de integración emplean servidores de prueba y sustituciones de dependencias. Los ejemplos cURL permiten verificar el recorrido completo con PostgreSQL y los tres servicios activos.
+
+### Verificar un cambio de tarifa
+
+Usa una base local de prueba con la tarifa inicial y una sesión de operador. El ejemplo sigue el paquete de 4 kg y $80.000 de valor declarado de la [cotización](#operacion-5).
+
+1. Cotiza y [registra una venta](#operacion-6) con el total de $54.085,50. Guarda el número de guía.
+2. [Consulta la tarifa](#operacion-4) y conserva la respuesta original. [Publica una nueva versión](#actualizar-tarifa) con el mismo `idTarifa` de la consulta y `precioBase` en `50000`.
+3. Vuelve a cotizar el paquete. El flete pasa a $50.000, el recargo a $500 y el IVA a $9.595. El total esperado es **$60.095**.
+4. Si intentas registrar otra venta con el total anterior, Admisión devuelve `409` con el nuevo desglose. [Consulta la guía anterior](#operacion-7) para comprobar que su cobro sigue en $54.085,50.
+5. Si reenvías la edición con el identificador anterior, Tarifas devuelve `409`. Para restablecer el precio, consulta la versión vigente y publica otra con `precioBase` en `45000`, conservando los demás valores.
+
+La tarifa vigente es la de mayor `idTarifa`. El [dominio de Tarifas](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Dominio/Modulos/Tarifas/Modelos/Tarifas/Tarifa.cs) calcula el peso excedente de forma proporcional y redondea el flete, el recargo y el IVA a dos decimales.
 
 <a id="despliegue"></a>
 ## Despliegue en Render
@@ -1542,7 +1766,7 @@ El [cliente de Vercel](https://angular-admision-envios.vercel.app) distribuye la
 <details>
 <summary>Ver paquetes, versiones y uso en cada proyecto</summary>
 
-Inventario de referencias directas de los 20 proyectos. Las siglas **A**, **S** y **T** identifican Admisión, Seguridad y Tarifas. **P.** corresponde a los proyectos de pruebas. Cada versión declarada ocupa una fila. El proyecto de integración de Admisión también referencia el marco compartido `Microsoft.AspNetCore.App` de .NET 10.
+Esta tabla recoge las referencias directas de los 20 proyectos de .NET. Las siglas **A**, **S** y **T** identifican Admisión, Seguridad y Tarifas. **P.** corresponde a los proyectos de pruebas. Cada versión declarada ocupa una fila. El proyecto de integración de Admisión también referencia el marco compartido `Microsoft.AspNetCore.App` de .NET 10.
 
 | Paquete NuGet | Versión declarada | Proyectos | Uso |
 |---|---|---|---|
@@ -1586,9 +1810,15 @@ Inventario de referencias directas de los 20 proyectos. Las siglas **A**, **S** 
 | `401` | Repite el inicio de sesión y conserva la cookie. Comprueba el vencimiento del token y que las claves RSA correspondan al mismo par. |
 | `403` | Revisa el permiso requerido y la coincidencia de `Origin` con `OrigenPermitido`. La cuenta de consulta carece del permiso de registro. |
 | `404` al reimprimir | Usa el número recibido en la respuesta `201` o consulta el reporte. |
-| `409` al confirmar | Muestra el nuevo precio y solicita aceptación antes de reenviar la venta. |
+| `409` al editar una tarifa | [Consulta la versión vigente](#operacion-4) y revisa los cambios antes de volver a publicar. |
+| `409` al registrar una venta | Si la respuesta incluye `cotizacion`, pide al cliente que confirme el nuevo total. Si falta ese campo, revisa el reporte de ventas antes de reintentar. |
 | `422` | Comprueba el volumen y el valor declarado contra la tarifa vigente. Los máximos iniciales son 1,2 m³ y $1.500.000. |
 | `503` durante el registro | Comprueba la salud de Tarifas, su certificado, `Tarifas:Url` y `Tarifas:TiempoEspera`. Las guías anteriores se pueden consultar sin volver a cotizar. |
+
+<a id="documentacion"></a>
+## Documentación
+
+Consulta los contratos de cada API en [Swagger](#inicio) y el [despliegue en Render](#despliegue).
 
 ## Contacto y soporte
 

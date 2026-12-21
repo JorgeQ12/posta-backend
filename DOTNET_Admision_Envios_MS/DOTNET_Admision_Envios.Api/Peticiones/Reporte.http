@@ -1,0 +1,10 @@
+# Usa el valor de la cookie __Host-sesion como variable privada «sesion».
+@host = https://localhost:62192
+
+### Consultar ventas
+GET {{host}}/api/v1/reportes/ventas?pagina=1&tamano=20
+Cookie: __Host-sesion={{sesion}}
+
+### Buscar ventas por los primeros dígitos de la guía
+GET {{host}}/api/v1/reportes/ventas?prefijoGuia=100&pagina=1&tamano=20
+Cookie: __Host-sesion={{sesion}}

@@ -1,0 +1,24 @@
+# Usa el origen HTTPS configurado en OrigenPermitido.
+# Define CLAVE_OPERADOR en el entorno del cliente HTTP. Si elegiste otro usuario, cambia @usuario.
+# Para consultar o cerrar, define sesion en tu entorno privado con el valor de la cookie __Host-sesion.
+@host = https://localhost:62347
+@usuario = operador
+
+### Iniciar sesión para obtener la cookie
+POST {{host}}/api/v1/sesion
+Origin: {{host}}
+Content-Type: application/json
+
+{
+  "usuario": "{{usuario}}",
+  "clave": "{{$processEnv CLAVE_OPERADOR}}"
+}
+
+### Consultar sesión
+GET {{host}}/api/v1/sesion
+Cookie: __Host-sesion={{sesion}}
+
+### Cerrar sesión
+DELETE {{host}}/api/v1/sesion
+Origin: {{host}}
+Cookie: __Host-sesion={{sesion}}

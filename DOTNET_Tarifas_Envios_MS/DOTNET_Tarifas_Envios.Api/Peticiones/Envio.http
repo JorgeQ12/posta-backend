@@ -1,0 +1,31 @@
+# Define sesion en el entorno privado del cliente HTTP con la cookie __Host-sesion de Seguridad.
+@host = https://localhost:62369
+@origen = https://localhost:62369
+
+### Cotización con la cookie de sesión del operador
+POST {{host}}/api/v1/envios/cotizacion
+Origin: {{origen}}
+Cookie: __Host-sesion={{sesion}}
+Content-Type: application/json
+
+{
+  "peso": 4,
+  "largo": 0.4,
+  "ancho": 0.3,
+  "alto": 0.2,
+  "valorDeclarado": 80000
+}
+
+### Supera los 1,2 m³ de la tarifa inicial
+POST {{host}}/api/v1/envios/cotizacion
+Origin: {{origen}}
+Cookie: __Host-sesion={{sesion}}
+Content-Type: application/json
+
+{
+  "peso": 8,
+  "largo": 1.21,
+  "ancho": 1,
+  "alto": 1,
+  "valorDeclarado": 600000
+}

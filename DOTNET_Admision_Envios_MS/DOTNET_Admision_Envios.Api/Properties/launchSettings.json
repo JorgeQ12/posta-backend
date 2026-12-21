@@ -2,10 +2,26 @@
   "profiles": {
     "DOTNET_Admision_Envios.Api": {
       "commandName": "Project",
+      "commandLineArgs": "--environment Development --ArchivoPrivado appsettings.Local.json",
       "launchBrowser": true,
       "launchUrl": "swagger/index.html",
-      "applicationUrl": "https://localhost:62192;http://localhost:62193",
-      "commandLineArgs": "--environment Development --ArchivoPrivado appsettings.Local.json"
+      "applicationUrl": "https://localhost:62192;http://localhost:62193"
+    },
+    "IIS Express": {
+      "commandName": "IISExpress",
+      "launchBrowser": true,
+      "launchUrl": "swagger/index.html",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  },
+  "iisSettings": {
+    "windowsAuthentication": false,
+    "anonymousAuthentication": true,
+    "iisExpress": {
+      "applicationUrl": "http://localhost:63982/",
+      "sslPort": 44325
     }
   }
 }

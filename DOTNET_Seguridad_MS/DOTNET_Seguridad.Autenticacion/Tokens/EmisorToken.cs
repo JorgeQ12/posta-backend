@@ -28,7 +28,9 @@ internal sealed class EmisorToken : IEmisorToken, IDisposable
     public TokenSesionDto Emitir(Guid idUsuario, string nombreUsuario, RolUsuario rol)
     {
         var permisos = Permisos.Para(rol);
+        var nombreRol = rol.ToString();
         var ahora = DateTimeOffset.UtcNow;
+        // El JWT y la cookie deben vencer en el mismo segundo.
         var vence = DateTimeOffset.FromUnixTimeSeconds(ahora.Add(_duracion).ToUnixTimeSeconds());
         var token = _generador.CreateToken(new SecurityTokenDescriptor
         {
@@ -38,7 +40,7 @@ internal sealed class EmisorToken : IEmisorToken, IDisposable
             {
                 [JwtRegisteredClaimNames.Sub] = idUsuario.ToString(),
                 [JwtRegisteredClaimNames.Name] = nombreUsuario,
-                ["rol"] = rol.ToString(),
+                ["rol"] = nombreRol,
                 ["permiso"] = permisos,
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString()
             },
@@ -48,7 +50,7 @@ internal sealed class EmisorToken : IEmisorToken, IDisposable
             SigningCredentials = _firma
         });
 
-        return new TokenSesionDto(token, vence.UtcDateTime, rol.ToString(), permisos);
+        return new TokenSesionDto(token, vence.UtcDateTime, nombreRol, permisos);
     }
 
     public void Dispose() => _clave.Dispose();

@@ -6,7 +6,7 @@ namespace DOTNET_Tarifas_Envios.Api.Endpoints.Tarifas.Tarifas.Comandos;
 
 internal static class ActualizarTarifaVigenteEndpoint
 {
-    public static async Task<IResult> Manejar(ActualizarTarifaVigenteComando comando, IMediator mediador,
+    public static async Task<IResult> Manejar(ActualizarTarifaVigenteComando comando, ISender mediador,
         CancellationToken cancelacion) =>
         (await mediador.Send(comando, cancelacion)).ConvertirEnRespuestaHttp();
 }

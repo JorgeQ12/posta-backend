@@ -25,30 +25,35 @@ public sealed class RegistrarEnvioManejador(
 {
     public async Task<Resultado<RegistrarEnvioRespuesta>> Handle(RegistrarEnvioComando solicitud, CancellationToken ct)
     {
+        // Descarta ciudades desconocidas antes de cotizar. La transacción vuelve a leerlas para guardar sus nombres vigentes.
         var origen = new CiudadPorCodigo(solicitud.Remitente.IdCiudad);
-        var destino = new CiudadPorCodigo(solicitud.Destinatario.IdCiudad);
+        var destinoDistinto = solicitud.Destinatario.IdCiudad == solicitud.Remitente.IdCiudad
+            ? null
+            : new CiudadPorCodigo(solicitud.Destinatario.IdCiudad);
         if (!await ciudades.AnyAsync(origen, ct))
             return Resultado<RegistrarEnvioRespuesta>.Fallo(ErroresRegistroEnvio.CiudadDesconocida("remitente.idCiudad"));
-        if (!await ciudades.AnyAsync(destino, ct))
+        if (destinoDistinto is not null && !await ciudades.AnyAsync(destinoDistinto, ct))
             return Resultado<RegistrarEnvioRespuesta>.Fallo(ErroresRegistroEnvio.CiudadDesconocida("destinatario.idCiudad"));
 
         var paquete = solicitud.Paquete.CrearPaquete();
         var calculo = await tarifas.CotizarAsync(solicitud.Paquete, ct);
         if (!calculo.EsCorrecto)
-            return Resultado<RegistrarEnvioRespuesta>.Fallo(calculo.Error!);
+            return Resultado<RegistrarEnvioRespuesta>.Fallo(calculo.Error);
         var cotizacion = calculo.Valor;
         if (solicitud.TotalAceptado != cotizacion.Total)
             return Resultado<RegistrarEnvioRespuesta>.Fallo(ErroresDeCotizacion.PrecioActualizado(cotizacion.Desglose()));
 
         try
         {
-            // La cotización externa queda fuera de la transacción y de los reintentos por concurrencia.
+            // Un reintento de escritura reutiliza la cotización aceptada.
             var registro = await unidad.EjecutarAsync(async cancelacion =>
             {
                 var ciudadOrigen = await ciudades.SingleOrDefaultAsync(origen, cancelacion);
                 if (ciudadOrigen is null)
                     return Resultado<Envio>.Fallo(ErroresRegistroEnvio.CiudadDesconocida("remitente.idCiudad"));
-                var ciudadDestino = await ciudades.SingleOrDefaultAsync(destino, cancelacion);
+                var ciudadDestino = destinoDistinto is null
+                    ? ciudadOrigen
+                    : await ciudades.SingleOrDefaultAsync(destinoDistinto, cancelacion);
                 if (ciudadDestino is null)
                     return Resultado<Envio>.Fallo(ErroresRegistroEnvio.CiudadDesconocida("destinatario.idCiudad"));
 
@@ -65,7 +70,7 @@ public sealed class RegistrarEnvioManejador(
             // PostgreSQL genera la fecha y los identificadores al confirmar.
             return registro.EsCorrecto
                 ? Resultado<RegistrarEnvioRespuesta>.Correcto(RegistrarEnvioRespuesta.Desde(registro.Valor))
-                : Resultado<RegistrarEnvioRespuesta>.Fallo(registro.Error!);
+                : Resultado<RegistrarEnvioRespuesta>.Fallo(registro.Error);
         }
         catch (ConflictoDeEscrituraException)
         {

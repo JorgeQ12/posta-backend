@@ -19,7 +19,9 @@ public sealed class RegistrarEnvioValidador : AbstractValidator<RegistrarEnvioCo
             p.RuleFor(x => x.Largo).GreaterThan(0).WithMessage("Ingresa un largo mayor que cero.");
             p.RuleFor(x => x.Ancho).GreaterThan(0).WithMessage("Ingresa un ancho mayor que cero.");
             p.RuleFor(x => x.Alto).GreaterThan(0).WithMessage("Ingresa un alto mayor que cero.");
-            p.RuleFor(x => x.ValorDeclarado).GreaterThan(0).WithMessage("Declara un valor mayor que cero.");
+            p.RuleFor(x => x.ValorDeclarado)
+                .GreaterThan(0).WithMessage("Declara un valor mayor que cero.")
+                .Must(valor => valor == decimal.Truncate(valor)).WithMessage("Ingresa el valor declarado en pesos enteros.");
         });
     }
 

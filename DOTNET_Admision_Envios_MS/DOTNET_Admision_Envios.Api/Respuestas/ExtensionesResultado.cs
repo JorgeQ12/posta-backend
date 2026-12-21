@@ -3,7 +3,7 @@ using DOTNET_Admision_Envios.Aplicacion.Comunes.Modelos;
 
 namespace DOTNET_Admision_Envios.Api.Respuestas;
 
-public static class ExtensionesResultado
+internal static class ExtensionesResultado
 {
     public static IResult ConvertirEnRespuestaHttp<T>(this Resultado<T> resultado, Func<T, IResult>? alCompletar = null)
     {

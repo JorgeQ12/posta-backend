@@ -36,7 +36,7 @@ public class ModeloPostgresPruebas
         var ciudades = bd.Ciudades.WithSpecification(new CiudadesPorNombre()).ToQueryString();
         Assert.Contains("ORDER BY", ciudades);
         var ventas = bd.Guias.WithSpecification(new VentasPorPagina(20, 20)).ToQueryString();
-        var detalle = bd.Guias.WithSpecification(new EnvioPorNumero(new NumeroGuia(1000001))).ToQueryString();
+        var detalle = bd.Guias.WithSpecification(new EnvioPorNumero(new NumeroGuia("1000001"))).ToQueryString();
         Assert.Contains("ORDER BY", ventas);
         Assert.Contains("DESC", ventas);
         Assert.Contains("LIMIT", ventas);

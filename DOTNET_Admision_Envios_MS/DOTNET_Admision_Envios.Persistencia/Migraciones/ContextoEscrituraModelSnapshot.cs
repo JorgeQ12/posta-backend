@@ -167,8 +167,9 @@ namespace DOTNET_Admision_Envios.Persistencia.Migraciones
 
             modelBuilder.Entity("DOTNET_Admision_Envios.Dominio.Modulos.Admision.Modelos.Envios.Envio", b =>
                 {
-                    b.Property<long>("NumeroGuia")
-                        .HasColumnType("bigint");
+                    b.Property<string>("NumeroGuia")
+                        .HasMaxLength(19)
+                        .HasColumnType("character varying(19)");
 
                     b.Property<DateTimeOffset>("FechaCreacion")
                         .ValueGeneratedOnAdd()
@@ -226,8 +227,9 @@ namespace DOTNET_Admision_Envios.Persistencia.Migraciones
 
                     b.OwnsOne("DOTNET_Admision_Envios.Dominio.Modulos.Admision.ObjetosDeValor.Envios.Paquete", "Paquete", b1 =>
                         {
-                            b1.Property<long>("EnvioNumeroGuia")
-                                .HasColumnType("bigint");
+                            b1.Property<string>("EnvioNumeroGuia")
+                                .HasMaxLength(19)
+                                .HasColumnType("character varying(19)");
 
                             b1.Property<decimal>("Alto")
                                 .HasColumnType("numeric")
@@ -259,8 +261,9 @@ namespace DOTNET_Admision_Envios.Persistencia.Migraciones
 
                     b.OwnsOne("DOTNET_Admision_Envios.Dominio.Modulos.Admision.ObjetosDeValor.Envios.DetalleCobro", "Cobro", b1 =>
                         {
-                            b1.Property<long>("NumeroGuia")
-                                .HasColumnType("bigint");
+                            b1.Property<string>("NumeroGuia")
+                                .HasMaxLength(19)
+                                .HasColumnType("character varying(19)");
 
                             b1.Property<decimal>("Flete")
                                 .HasColumnType("numeric");

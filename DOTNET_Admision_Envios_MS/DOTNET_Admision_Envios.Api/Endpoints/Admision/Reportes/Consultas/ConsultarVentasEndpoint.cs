@@ -6,6 +6,7 @@ namespace DOTNET_Admision_Envios.Api.Endpoints.Admision.Reportes.Consultas;
 
 internal static class ConsultarVentasEndpoint
 {
-    public static async Task<IResult> Manejar(ISender mediador, CancellationToken ct, int pagina = 1, int tamano = 20) =>
-        (await mediador.Send(new ConsultarVentasConsulta(pagina, tamano), ct)).ConvertirEnRespuestaHttp();
+    public static async Task<IResult> Manejar(ISender mediador, CancellationToken ct,
+        int pagina = 1, int tamano = 20, string? prefijoGuia = null) =>
+        (await mediador.Send(new ConsultarVentasConsulta(pagina, tamano, prefijoGuia), ct)).ConvertirEnRespuestaHttp();
 }

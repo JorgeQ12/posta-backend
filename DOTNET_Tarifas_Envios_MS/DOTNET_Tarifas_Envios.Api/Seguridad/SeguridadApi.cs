@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using DOTNET_Tarifas_Envios.Api.Endpoints.Tarifas.Envios;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
@@ -67,7 +68,7 @@ public static class SeguridadApi
             };
             opciones.Events.OnTokenValidated = contexto =>
             {
-                if (!Guid.TryParse(contexto.Principal?.FindFirst("sub")?.Value, out _))
+                if (!Guid.TryParse(contexto.Principal?.FindFirst("sub")?.Value, out var idUsuario) || idUsuario == Guid.Empty)
                     contexto.Fail("No se identificó al operador.");
                 return Task.CompletedTask;
             };
@@ -118,7 +119,7 @@ public static class SeguridadApi
     }
 
     private static bool EsCotizacionInterna(HttpRequest solicitud) =>
-        HttpMethods.IsPost(solicitud.Method) && solicitud.Path == "/api/v1/envios/cotizacion" &&
+        HttpMethods.IsPost(solicitud.Method) && solicitud.Path == EnvioEndpoints.RutaCotizacion &&
         !solicitud.Cookies.ContainsKey(CookieSesion) &&
         solicitud.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
 }

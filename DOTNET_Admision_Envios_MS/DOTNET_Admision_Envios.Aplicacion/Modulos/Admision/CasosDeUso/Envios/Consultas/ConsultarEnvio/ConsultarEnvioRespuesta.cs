@@ -2,5 +2,5 @@ using DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Envios.Comun
 
 namespace DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Envios.Consultas.ConsultarEnvio;
 
-public sealed record ConsultarEnvioRespuesta(long NumeroGuia, DateTimeOffset FechaCreacion, PersonaRegistrada Remitente,
+public sealed record ConsultarEnvioRespuesta(string NumeroGuia, DateTimeOffset FechaCreacion, PersonaRegistrada Remitente,
     PersonaRegistrada Destinatario, DatosPaquete Paquete, CobroRespuesta Cobro);

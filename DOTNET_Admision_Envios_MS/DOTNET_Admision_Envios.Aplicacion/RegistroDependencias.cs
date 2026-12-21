@@ -8,10 +8,11 @@ public static class RegistroDependencias
 {
     public static IServiceCollection AgregarAplicacion(this IServiceCollection servicios)
     {
-        servicios.AddValidatorsFromAssembly(typeof(RegistroDependencias).Assembly);
+        var ensamblado = typeof(RegistroDependencias).Assembly;
+        servicios.AddValidatorsFromAssembly(ensamblado);
         servicios.AddMediatR(opciones =>
         {
-            opciones.RegisterServicesFromAssembly(typeof(RegistroDependencias).Assembly);
+            opciones.RegisterServicesFromAssembly(ensamblado);
             opciones.AddOpenBehavior(typeof(ComportamientoValidacion<,>));
         });
         return servicios;

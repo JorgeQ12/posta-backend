@@ -40,7 +40,8 @@ public static class SeguridadApi
         using var rsa = RSA.Create();
         rsa.ImportFromPem(File.ReadAllText(jwt.ClavePublica));
         opciones.MapInboundClaims = false;
-        opciones.SaveToken = true;
+        // Seguridad solo necesita los datos validados de la sesión.
+        opciones.SaveToken = false;
         opciones.IncludeErrorDetails = false;
         opciones.TokenValidationParameters = new TokenValidationParameters
         {
@@ -58,8 +59,7 @@ public static class SeguridadApi
         };
         opciones.Events.OnMessageReceived = contexto =>
         {
-            var solicitud = contexto.Request;
-            if (solicitud.Cookies.TryGetValue(CookieSesion, out var token))
+            if (contexto.Request.Cookies.TryGetValue(CookieSesion, out var token))
                 contexto.Token = token;
             else
                 contexto.NoResult();
@@ -68,7 +68,7 @@ public static class SeguridadApi
         };
         opciones.Events.OnTokenValidated = contexto =>
         {
-            if (!Guid.TryParse(contexto.Principal?.FindFirst("sub")?.Value, out _))
+            if (!Guid.TryParse(contexto.Principal?.FindFirst("sub")?.Value, out var idUsuario) || idUsuario == Guid.Empty)
                 contexto.Fail("No se identificó al operador.");
             return Task.CompletedTask;
         };

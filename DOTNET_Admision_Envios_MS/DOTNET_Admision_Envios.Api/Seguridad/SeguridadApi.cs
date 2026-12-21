@@ -5,9 +5,9 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace DOTNET_Admision_Envios.Api.Seguridad;
 
-public static class SeguridadApi
+internal static class SeguridadApi
 {
-    public const string CookieSesion = "__Host-sesion";
+    private const string CookieSesion = "__Host-sesion";
 
     public static void AgregarSeguridadApi(this IServiceCollection servicios, IConfiguration configuracion)
     {
@@ -15,6 +15,9 @@ public static class SeguridadApi
         if (!Uri.TryCreate(origen, UriKind.Absolute, out var uri)
             || uri.Scheme != Uri.UriSchemeHttps || uri.GetLeftPart(UriPartial.Authority) != origen)
             throw new InvalidOperationException("Configura OrigenPermitido con el origen HTTPS de la aplicación.");
+
+        servicios.AddScoped<UsuarioActual>();
+        servicios.AddScoped<IUsuarioActual>(proveedor => proveedor.GetRequiredService<UsuarioActual>());
 
         servicios.AddCors(opciones => opciones.AddDefaultPolicy(politica =>
             politica.WithOrigins(origen).WithMethods("GET", "POST").WithHeaders("Content-Type").AllowCredentials()));
@@ -60,8 +63,11 @@ public static class SeguridadApi
             };
             opciones.Events.OnTokenValidated = contexto =>
             {
-                if (!Guid.TryParse(contexto.Principal?.FindFirst("sub")?.Value, out _))
+                if (!Guid.TryParse(contexto.Principal?.FindFirst("sub")?.Value, out var idUsuario) || idUsuario == Guid.Empty)
                     contexto.Fail("No se identificó al operador.");
+                else
+                    contexto.HttpContext.RequestServices.GetRequiredService<UsuarioActual>().IdUsuario = idUsuario;
+
                 return Task.CompletedTask;
             };
         });

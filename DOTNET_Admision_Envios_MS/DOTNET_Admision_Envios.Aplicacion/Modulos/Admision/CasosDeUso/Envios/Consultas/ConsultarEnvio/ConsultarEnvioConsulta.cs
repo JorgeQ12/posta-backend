@@ -3,4 +3,4 @@ using MediatR;
 
 namespace DOTNET_Admision_Envios.Aplicacion.Modulos.Admision.CasosDeUso.Envios.Consultas.ConsultarEnvio;
 
-public sealed record ConsultarEnvioConsulta(long NumeroGuia) : IRequest<Resultado<ConsultarEnvioRespuesta>>;
+public sealed record ConsultarEnvioConsulta(string NumeroGuia) : IRequest<Resultado<ConsultarEnvioRespuesta>>;

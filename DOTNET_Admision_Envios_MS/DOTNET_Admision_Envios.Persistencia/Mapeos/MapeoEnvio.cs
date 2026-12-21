@@ -11,7 +11,7 @@ internal sealed class MapeoEnvio : IEntityTypeConfiguration<Envio>
     {
         entidad.ToTable("Guias");
         entidad.HasKey(g => g.NumeroGuia);
-        entidad.Property(g => g.NumeroGuia).HasConversion(n => n.Valor, n => new NumeroGuia(n)).ValueGeneratedNever();
+        entidad.Property(g => g.NumeroGuia).HasMaxLength(NumeroGuia.LongitudMaxima).ValueGeneratedNever();
         entidad.HasOne(g => g.Remitente).WithMany().HasForeignKey(g => g.IdRemitente).OnDelete(DeleteBehavior.Restrict);
         entidad.HasOne(g => g.Destinatario).WithMany().HasForeignKey(g => g.IdDestinatario).OnDelete(DeleteBehavior.Restrict);
 

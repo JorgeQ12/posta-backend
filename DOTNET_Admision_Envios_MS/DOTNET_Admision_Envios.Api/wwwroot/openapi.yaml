@@ -2,13 +2,13 @@ openapi: 3.0.3
 info:
   title: Admisión
   version: 1.0.0
-  description: Ciudades, registro de envíos, consulta de guías y reporte de ventas. Utiliza la sesión del navegador en el
+  description: Ciudades, clientes, registro de envíos, consulta de guías y reporte de ventas. Utiliza la sesión del navegador en el
     mismo origen HTTPS.
 security:
 - CookieSesion: []
 tags:
 - name: Admisión
-  description: Ciudades, registro de envíos, consulta de guías y reporte de ventas.
+  description: Ciudades, clientes, registro de envíos, consulta de guías y reporte de ventas.
 paths:
   /api/v1/ciudades:
     get:
@@ -45,6 +45,49 @@ paths:
           $ref: '#/components/responses/SinPermiso'
         '500':
           $ref: '#/components/responses/ErrorInterno'
+  /api/v1/clientes:
+    get:
+      tags:
+      - Admisión
+      operationId: ConsultarCliente
+      x-permiso: envios.registrar
+      summary: Consultar los últimos datos de un cliente por tipo y número de documento
+      description: >
+        Busca la última guía en la que aparece el cliente como remitente o destinatario.
+        Si aparece en ambos roles, toma los datos del remitente.
+        El operador puede confirmar o corregir estos datos antes de registrar el nuevo envío.
+      parameters:
+      - name: tipoDocumento
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Persona/properties/tipoDocumento'
+      - name: documento
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/Persona/properties/documento'
+      responses:
+        '200':
+          description: Datos de contacto del cliente en su último envío.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaRegistrada'
+        '400':
+          $ref: '#/components/responses/DatosInvalidos'
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '404':
+          description: No hay envíos con este tipo y número de documento.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
   /api/v1/envios:
     post:
       tags:
@@ -52,16 +95,12 @@ paths:
       operationId: RegistrarEnvio
       x-permiso: envios.registrar
       summary: Confirmar la venta y obtener la guía
-      description: 'Admisión valida los datos de las dos personas y solicita una nueva cotización a Tarifas antes de abrir
-        la transacción.
-
-        Solo confirma la venta cuando el total calculado coincide con el que aceptó el cliente.
-
-        La guía y el cobro se guardan en la misma transacción que los datos nuevos de los clientes y el consecutivo.
-
-        La primera guía es la 1000001. Cada venta confirmada incrementa en uno el último número asignado.
-
-        '
+      description: >-
+        Admisión valida los datos de las dos personas y solicita una nueva cotización a Tarifas.
+        Solo confirma la venta cuando el total coincide con el que aceptó el cliente.
+        Guarda la guía, el cobro, los datos nuevos de los clientes y el consecutivo en una sola transacción.
+        La numeración inicial comienza en 1000001. El encabezado Location de la respuesta 201
+        contiene la ruta de consulta de la guía creada.
       parameters:
       - $ref: '#/components/parameters/OrigenNavegador'
       requestBody:
@@ -121,32 +160,39 @@ paths:
         '403':
           $ref: '#/components/responses/OrigenInvalido'
         '409':
-          description: El paquete sigue siendo admisible, pero el precio cambió. El operador debe confirmar el nuevo total
-            antes de volver a enviar la solicitud. No se registró la venta ni se consumió una guía.
+          description: >-
+            Si cambió el precio, la respuesta incluye la nueva cotización. Confirma el total con el cliente
+            antes de reenviar la solicitud. Si hubo un conflicto entre ventas simultáneas, la respuesta
+            no incluye cotización. En ese caso, revisa el reporte de ventas antes de reintentar.
           content:
             application/problem+json:
               schema:
                 allOf:
                 - $ref: '#/components/schemas/Problema'
                 - type: object
-                  required:
-                  - cotizacion
                   properties:
                     cotizacion:
                       $ref: '#/components/schemas/Cobro'
-              example:
-                title: Cambió el precio del envío
-                status: 409
-                detail: Confirma el nuevo valor con el cliente antes de registrar la venta.
-                cotizacion:
-                  volumen: 0.024
-                  flete: 50000
-                  tasaRecargo: 0.01
-                  recargo: 500
-                  subtotal: 50500
-                  porcentajeIva: 0.19
-                  iva: 9595
-                  total: 60095
+              examples:
+                precioActualizado:
+                  value:
+                    title: Cambió el precio del envío
+                    status: 409
+                    detail: Confirma el nuevo valor con el cliente antes de registrar la venta.
+                    cotizacion:
+                      volumen: 0.024
+                      flete: 50000
+                      tasaRecargo: 0.01
+                      recargo: 500
+                      subtotal: 50500
+                      porcentajeIva: 0.19
+                      iva: 9595
+                      total: 60095
+                ventaSimultanea:
+                  value:
+                    title: Venta sin confirmar
+                    status: 409
+                    detail: Otra venta se registró al mismo tiempo. Revisa el reporte de ventas antes de volver a confirmar.
         '415':
           $ref: '#/components/responses/FormatoNoAdmitido'
         '422':
@@ -221,6 +267,13 @@ paths:
           type: integer
           minimum: 1
           default: 20
+      - name: prefijoGuia
+        in: query
+        description: Filtra el reporte antes de paginar por los primeros dígitos de la guía. El valor máximo es 9223372036854775807.
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{2,18}$'
+          example: '100'
       responses:
         '200':
           description: Página de ventas. Si la página solicitada está vacía, ventas es una lista vacía.
@@ -252,7 +305,7 @@ paths:
                 tamano: 20
                 totalRegistros: 1
                 ventas:
-                - numeroGuia: 1000001
+                - numeroGuia: '1000001'
                   fechaCreacion: '2026-12-20T18:00:00Z'
                   origen:
                     ciudad: Bogotá
@@ -315,7 +368,7 @@ components:
           schema:
             $ref: '#/components/schemas/Envio'
           example:
-            numeroGuia: 1000001
+            numeroGuia: '1000001'
             fechaCreacion: '2026-12-20T18:00:00Z'
             remitente:
               tipoDocumento: CC
@@ -351,7 +404,7 @@ components:
               iva: 8635.5
               total: 54085.5
     DatosInvalidos:
-      description: Hay errores de formato, datos inválidos o credenciales simultáneas en la cotización.
+      description: Falta un dato obligatorio o el valor de un campo no cumple las reglas de validación.
       content:
         application/problem+json:
           schema:
@@ -392,12 +445,12 @@ components:
           examples:
             valorDeclarado:
               value:
-                title: Valor declarado excedido
+                title: Paquete no admitido
                 status: 422
                 detail: El valor declarado supera el máximo permitido de $1.500.000.
             volumen:
               value:
-                title: Volumen excedido
+                title: Paquete no admitido
                 status: 422
                 detail: El volumen supera el máximo permitido de 1,2 m³.
   schemas:
@@ -499,7 +552,9 @@ components:
         alto:
           $ref: '#/components/schemas/Positivo'
         valorDeclarado:
-          $ref: '#/components/schemas/Positivo'
+          type: integer
+          minimum: 1
+          description: Valor declarado en pesos colombianos enteros.
     Positivo:
       type: number
       minimum: 0
@@ -529,10 +584,12 @@ components:
         cobro:
           $ref: '#/components/schemas/Cobro'
     NumeroGuia:
-      type: integer
-      format: int64
-      minimum: 1000001
-      example: 1000001
+      type: string
+      description: Identificador de la guía entre 1000001 y 9223372036854775807, sin ceros iniciales. Conserva todos los dígitos como texto.
+      pattern: '^[1-9][0-9]{6,18}$'
+      minLength: 7
+      maxLength: 19
+      example: '1000001'
     PersonaRegistrada:
       allOf:
       - $ref: '#/components/schemas/Persona'
@@ -596,7 +653,9 @@ components:
         peso:
           $ref: '#/components/schemas/Positivo'
         valorDeclarado:
-          $ref: '#/components/schemas/Positivo'
+          type: integer
+          minimum: 1
+          description: Valor declarado en pesos colombianos enteros.
     Ubicacion:
       type: object
       required:

@@ -3,4 +3,4 @@ using MediatR;
 
 namespace DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Comandos.CerrarSesion;
 
-public sealed record CerrarSesionComando : IRequest<Resultado<CerrarSesionRespuesta>>;
+public sealed record CerrarSesionComando : IRequest<Resultado<Unit>>;

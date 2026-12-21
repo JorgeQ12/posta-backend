@@ -10,8 +10,8 @@ public sealed class EnvioPorNumero : SingleResultSpecification<Envio, ConsultarE
 {
     public EnvioPorNumero(NumeroGuia numero)
     {
-        Query.Where(e => e.NumeroGuia == numero);
-        Query.Select(e => new ConsultarEnvioRespuesta(e.NumeroGuia.Valor, e.FechaCreacion,
+        Query.Where(e => e.NumeroGuia == numero.Valor);
+        Query.Select(e => new ConsultarEnvioRespuesta(e.NumeroGuia, e.FechaCreacion,
             new PersonaRegistrada(e.Remitente.Cliente.TipoDocumento, e.Remitente.Cliente.Documento,
                 e.Remitente.PrimerNombre, e.Remitente.SegundoNombre, e.Remitente.PrimerApellido, e.Remitente.SegundoApellido,
                 e.Remitente.Telefono, e.Remitente.IdCiudad, e.Remitente.NombreCiudad, e.Remitente.Direccion),

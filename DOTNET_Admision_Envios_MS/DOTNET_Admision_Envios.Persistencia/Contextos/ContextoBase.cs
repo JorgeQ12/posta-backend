@@ -8,10 +8,8 @@ public abstract class ContextoBase(DbContextOptions opciones) : DbContext(opcion
 {
     public const string Esquema = "admision";
     public DbSet<Envio> Guias => Set<Envio>();
-    public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<HistorialCliente> HistorialCliente => Set<HistorialCliente>();
     public DbSet<Ciudad> Ciudades => Set<Ciudad>();
-    public DbSet<Consecutivo> Consecutivos => Set<Consecutivo>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -8,9 +10,17 @@ public sealed class FabricaContextoEscritura : IDesignTimeDbContextFactory<Conte
 {
     public ContextoEscritura CreateDbContext(string[] args)
     {
-        var escritura = Environment.GetEnvironmentVariable("ConnectionStrings__Escritura");
+        const string api = "DOTNET_Admision_Envios.Api";
+        var carpeta = File.Exists(api + ".csproj") ? "." : api;
+        if (!Directory.Exists(carpeta))
+            carpeta = Path.Combine("..", api);
+
+        var archivo = Path.Combine(carpeta, "appsettings.Local.json");
+        var configuracion = JsonNode.Parse(File.ReadAllText(archivo), new JsonNodeOptions { PropertyNameCaseInsensitive = true },
+            new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        var escritura = configuracion?["ConnectionStrings"]?["Escritura"]?.GetValue<string>();
         if (string.IsNullOrWhiteSpace(escritura))
-            throw new InvalidOperationException("Configura ConnectionStrings__Escritura para las migraciones.");
+            throw new InvalidOperationException("Configura ConnectionStrings:Escritura en appsettings.Local.json de Admisión.");
 
         var opciones = new DbContextOptionsBuilder<ContextoEscritura>();
         opciones.UseNpgsql(escritura,

@@ -31,7 +31,7 @@ public sealed class ServidorTarifas : WebApplicationFactory<Program>, IAsyncLife
         using var rsa = RSA.Create(2048);
         File.WriteAllText(clavePublica, rsa.ExportSubjectPublicKeyInfoPem());
         var credenciales = new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256);
-        Token = Emitir("Operador", "envios.leer", "ventas.leer", "tarifas.leer", "envios.registrar");
+        Token = Emitir("Operador", "envios.leer", "ventas.leer", "tarifas.leer", "envios.registrar", "tarifas.editar");
         TokenConsulta = Emitir("Consulta", "envios.leer", "ventas.leer", "tarifas.leer");
         TokenSinLecturaTarifas = Emitir("Operador", "envios.leer", "ventas.leer", "envios.registrar");
 

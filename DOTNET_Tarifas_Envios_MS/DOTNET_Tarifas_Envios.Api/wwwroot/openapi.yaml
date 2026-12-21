@@ -2,8 +2,9 @@ openapi: 3.0.3
 info:
   title: Tarifas
   version: 1.0.0
-  description: Configuración vigente y cálculo del precio de un envío. Utiliza la sesión del navegador en el mismo origen
-    HTTPS.
+  description: >-
+    Consulta y actualización de tarifas y cálculo del precio de los envíos.
+    El navegador usa la cookie de sesión. Admisión usa un token Bearer únicamente al cotizar.
 security:
 - CookieSesion: []
 tags:
@@ -17,8 +18,9 @@ paths:
       operationId: ConsultarTarifaVigente
       x-permiso: tarifas.leer
       summary: Consultar precios, límites y recargos vigentes
-      description: El formulario usa estos valores para mostrar el precio mientras el operador escribe. Se lee la configuración
-        de la base de datos en cada consulta.
+      description: >-
+        Devuelve la última versión guardada y sus rangos ordenados por el límite inferior.
+        Conserva idTarifa para editar esa versión.
       responses:
         '200':
           description: Configuración vigente al momento de la consulta.
@@ -128,16 +130,14 @@ paths:
       operationId: CotizarEnvio
       x-permiso: tarifas.leer
       summary: Calcular el precio antes de confirmar la venta
-      description: 'Tarifas valida el paquete y calcula el total con la tarifa vigente. Cotizar no guarda datos ni reserva
-        una guía.
+      description: >-
+        Calcula el total con la tarifa vigente sin registrar una venta ni reservar una guía.
+        El precio base cubre los kilos incluidos. El peso adicional se cobra proporcionalmente.
+        El recargo se aplica al flete y el IVA al subtotal. Cada importe se redondea a dos decimales.
 
-        El navegador usa la cookie y debe incluir Origin. Admisión llama a esta misma ruta por HTTPS
-
-        con el JWT en Authorization Bearer y sin cookies. En ese caso Tarifas valida el JWT sin exigir Origin.
-
-        Si se reciben las dos credenciales a la vez, se rechaza la petición con 400.
-
-        '
+        El navegador envía la cookie y la cabecera Origin. Admisión envía el JWT en la cabecera
+        Authorization con el esquema Bearer, sin cookie. En ese caso se omite Origin.
+        Si llegan las dos credenciales en la misma petición, el servicio responde con 400.
       security:
       - CookieSesion: []
       - BearerAdmision: []
@@ -297,6 +297,7 @@ components:
           type: number
           minimum: 0
           maximum: 1
+          description: Fracción del subtotal correspondiente al IVA. Para el 19 % envía 0.19.
         recargos:
           type: array
           minItems: 1
@@ -320,6 +321,7 @@ components:
                 type: number
                 minimum: 0
                 maximum: 1
+                description: Fracción del flete que se suma como recargo. Para el 2,5 % envía 0.025.
     Positivo:
       type: number
       minimum: 0
@@ -369,7 +371,9 @@ components:
         alto:
           $ref: '#/components/schemas/Positivo'
         valorDeclarado:
-          $ref: '#/components/schemas/Positivo'
+          type: integer
+          minimum: 1
+          description: Valor declarado en pesos colombianos enteros.
     Cotizacion:
       allOf:
       - $ref: '#/components/schemas/Cobro'
@@ -486,7 +490,7 @@ components:
             status: 415
             detail: Envía los datos en formato JSON.
     PaqueteNoAdmitido:
-      description: El paquete supera un límite vigente. La venta se rechaza antes de asignar una guía definitiva.
+      description: El valor declarado o el volumen del paquete supera el límite de la tarifa vigente.
       content:
         application/problem+json:
           schema:
@@ -496,9 +500,9 @@ components:
               value:
                 title: Valor declarado excedido
                 status: 422
-                detail: El valor declarado supera el máximo permitido de $1.500.000.
+                detail: El valor declarado supera el máximo permitido de $1.500.000. Revisa los datos del paquete.
             volumen:
               value:
                 title: Volumen excedido
                 status: 422
-                detail: El volumen supera el máximo permitido de 1,2 m³.
+                detail: El volumen supera el máximo permitido de 1,2 m³. Revisa los datos del paquete.

@@ -64,10 +64,11 @@ public sealed class Tarifa
         return tarifa;
     }
 
+    /// <summary>Calcula el flete por peso, suma el recargo por valor declarado y aplica el IVA al subtotal.</summary>
     public Cotizacion Cotizar(DatosPaquete paquete)
     {
         ArgumentNullException.ThrowIfNull(paquete);
-        ValidarAdmision(paquete);
+        var volumen = ValidarYCalcularVolumen(paquete);
 
         var kilosExtra = Math.Max(0m, paquete.Peso - KilosBase);
         var flete = Redondear(PrecioBase + kilosExtra * PrecioKiloExtra);
@@ -75,18 +76,21 @@ public sealed class Tarifa
         var recargo = Redondear(flete * tasa);
         var iva = Redondear((flete + recargo) * PorcentajeIva);
 
-        return new Cotizacion(this, paquete.Volumen, flete, tasa, recargo, iva);
+        return new Cotizacion(this, volumen, flete, tasa, recargo, iva);
     }
 
-    private void ValidarAdmision(DatosPaquete paquete)
+    private decimal ValidarYCalcularVolumen(DatosPaquete paquete)
     {
         if (paquete.ValorDeclarado > ValorMaximo)
             throw new PaqueteNoAdmitidoException("Valor declarado excedido",
                 $"El valor declarado supera el máximo permitido de ${Formato(ValorMaximo)}.");
 
-        if (paquete.Volumen > VolumenMaximo)
+        var volumen = paquete.Volumen;
+        if (volumen > VolumenMaximo)
             throw new PaqueteNoAdmitidoException("Volumen excedido",
                 $"El volumen supera el máximo permitido de {Formato(VolumenMaximo)} m³.");
+
+        return volumen;
     }
 
     private void ValidarRangos()

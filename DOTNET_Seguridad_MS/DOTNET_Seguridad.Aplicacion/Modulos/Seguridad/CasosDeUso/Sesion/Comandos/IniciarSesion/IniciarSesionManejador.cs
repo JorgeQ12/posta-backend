@@ -19,7 +19,7 @@ public sealed class IniciarSesionManejador(
         var consulta = new CredencialPorNombreEspecificacion(solicitud.Usuario!.Trim());
         var usuario = await usuarios.SingleOrDefaultAsync(consulta, cancelacion);
 
-        if (!claves.EsValida(usuario, solicitud.Clave!) || usuario is null)
+        if (!claves.EsValida(usuario, solicitud.Clave!))
             return Resultado<IniciarSesionRespuesta>.Fallo(ErroresInicioSesion.CredencialesInvalidas);
 
         var token = emisor.Emitir(usuario.IdUsuario, usuario.NombreUsuario, usuario.Rol);

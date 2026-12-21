@@ -13,12 +13,6 @@ public sealed class ComportamientoValidacion<TPeticion, TRespuesta>(IEnumerable<
     public async Task<TRespuesta> Handle(TPeticion peticion, RequestHandlerDelegate<TRespuesta> siguiente,
         CancellationToken cancelacion)
     {
-        var validacion = await ValidarAsync(peticion, cancelacion);
-        return validacion.EsCorrecto ? await siguiente() : TRespuesta.Fallo(validacion.Error);
-    }
-
-    private async Task<Resultado<Unit>> ValidarAsync(TPeticion peticion, CancellationToken cancelacion)
-    {
         var errores = new List<ValidationFailure>();
         foreach (var validador in validadores)
         {
@@ -27,10 +21,10 @@ public sealed class ComportamientoValidacion<TPeticion, TRespuesta>(IEnumerable<
         }
 
         if (errores.Count == 0)
-            return Resultado<Unit>.Correcto(Unit.Value);
+            return await siguiente();
 
         var campos = errores.GroupBy(e => e.PropertyName)
             .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray());
-        return Resultado<Unit>.Invalido(campos);
+        return TRespuesta.Invalido(campos);
     }
 }

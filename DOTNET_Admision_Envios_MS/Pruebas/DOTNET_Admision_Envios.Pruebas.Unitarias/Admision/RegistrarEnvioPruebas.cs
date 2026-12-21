@@ -26,7 +26,7 @@ public class RegistrarEnvioPruebas
     {
         var datos = new Escenario();
         var respuesta = (await datos.Manejador.Handle(Solicitud, default)).Valor;
-        Assert.Equal(1000001, respuesta.NumeroGuia);
+        Assert.Equal("1000001", respuesta.NumeroGuia);
         Assert.Equal("000123", respuesta.Remitente.Documento);
         Assert.Equal("Bogotá", respuesta.Remitente.NombreCiudad);
         Assert.Equal("Medellín", respuesta.Destinatario.NombreCiudad);
@@ -112,7 +112,7 @@ public class RegistrarEnvioPruebas
     [Fact]
     public void ElDominioRechazaGuiasAnterioresAlInicioYMedidasNulas()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NumeroGuia(1000000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NumeroGuia("1000000"));
         Assert.Throws<ArgumentOutOfRangeException>(() => new Paquete(4, 0, 1, 1, 80000));
     }
 
@@ -135,8 +135,8 @@ public class RegistrarEnvioPruebas
     public void ElConsecutivoAvanzaUnaVezPorGuia()
     {
         var consecutivo = Consecutivo.ParaGuias();
-        Assert.Equal(1000001, consecutivo.SiguienteGuia().Valor);
-        Assert.Equal(1000002, consecutivo.SiguienteGuia().Valor);
+        Assert.Equal("1000001", consecutivo.SiguienteGuia().Valor);
+        Assert.Equal("1000002", consecutivo.SiguienteGuia().Valor);
         Assert.Equal(1000002, consecutivo.UltimoNumero);
     }
 

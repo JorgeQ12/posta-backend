@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DOTNET_Tarifas_Envios.Aplicacion.Modulos.Tarifas.Comunes.Dtos;
 using DOTNET_Tarifas_Envios.Persistencia.Contextos;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -61,11 +62,12 @@ public sealed class ApiTarifasPruebas(ServidorTarifas servidor) : IClassFixture<
     }
 
     [Fact]
-    public async Task SinSesionRechazaLasDosOperaciones()
+    public async Task SinSesionRechazaConsultarEditarYCotizar()
     {
         using var cliente = servidor.CreateClient();
         cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
         Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync(Vigente)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.PutAsJsonAsync(Vigente, new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.PostAsJsonAsync(Cotizacion, Paquete)).StatusCode);
     }
 
@@ -96,7 +98,7 @@ public sealed class ApiTarifasPruebas(ServidorTarifas servidor) : IClassFixture<
     }
 
     [Fact]
-    public async Task DevuelveRangosOrdenadosSinFechasNiIdentificadoresInternos()
+    public async Task DevuelveLaVersionVigenteYLosRangosOrdenadosSinFechasInternas()
     {
         using var cliente = servidor.CrearNavegador();
         var tarifa = await cliente.GetFromJsonAsync<JsonElement>(Vigente);
@@ -105,7 +107,7 @@ public sealed class ApiTarifasPruebas(ServidorTarifas servidor) : IClassFixture<
         Assert.Equal(5, tarifa.GetProperty("recargos").GetArrayLength());
         Assert.Equal(0, tarifa.GetProperty("recargos")[0].GetProperty("desde").GetDecimal());
         Assert.False(tarifa.TryGetProperty("fechaCreacion", out _));
-        Assert.False(tarifa.TryGetProperty("idTarifa", out _));
+        Assert.True(tarifa.GetProperty("idTarifa").GetInt32() > 0);
     }
 
     [Fact]
@@ -182,6 +184,55 @@ public sealed class ApiTarifasPruebas(ServidorTarifas servidor) : IClassFixture<
 
         Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync(Vigente)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await cliente.PostAsJsonAsync(Cotizacion, Paquete)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ElUsuarioDeConsultaNoPuedeGuardarUnaTarifa()
+    {
+        using var cliente = servidor.CrearNavegador(servidor.TokenConsulta);
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        var tarifa = await cliente.GetFromJsonAsync<TarifaVigenteDto>(Vigente);
+        using var respuesta = await cliente.PutAsJsonAsync(Vigente, tarifa);
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task UnaTarifaConRangosIncompletosSeRechazaSinCambiarLaVersion()
+    {
+        using var cliente = servidor.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        var tarifa = (await cliente.GetFromJsonAsync<TarifaVigenteDto>(Vigente))!;
+        var incompleta = tarifa with { Recargos = tarifa.Recargos.Skip(1).ToList() };
+        using var respuesta = await cliente.PutAsJsonAsync(Vigente, incompleta);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        var error = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(error.GetProperty("errors").TryGetProperty("recargos", out _));
+        var vigente = await cliente.GetFromJsonAsync<TarifaVigenteDto>(Vigente);
+        Assert.Equal(tarifa.IdTarifa, vigente!.IdTarifa);
+    }
+
+    [Fact]
+    public async Task AlGuardarSeCotizaConLaNuevaVersionYSeRechazanEdicionesDesactualizadas()
+    {
+        await using var instancia = new ServidorTarifas();
+        await instancia.InitializeAsync();
+        using var cliente = instancia.CrearNavegador();
+        cliente.DefaultRequestHeaders.Add("Origin", ServidorTarifas.Origen);
+        var original = (await cliente.GetFromJsonAsync<TarifaVigenteDto>(Vigente))!;
+        using var guardado = await cliente.PutAsJsonAsync(Vigente, original with { PrecioBase = 50000m });
+        Assert.Equal(HttpStatusCode.OK, guardado.StatusCode);
+        var nueva = (await guardado.Content.ReadFromJsonAsync<TarifaVigenteDto>())!;
+        Assert.True(nueva.IdTarifa > original.IdTarifa);
+
+        using var conflicto = await cliente.PutAsJsonAsync(Vigente, original with { PrecioBase = 60000m });
+        Assert.Equal(HttpStatusCode.Conflict, conflicto.StatusCode);
+
+        using var respuesta = await cliente.PostAsJsonAsync(Cotizacion, Paquete);
+        respuesta.EnsureSuccessStatusCode();
+        var cobro = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(nueva.IdTarifa, cobro.GetProperty("idTarifa").GetInt32());
+        Assert.Equal(60095m, cobro.GetProperty("total").GetDecimal());
     }
 
     [Fact]

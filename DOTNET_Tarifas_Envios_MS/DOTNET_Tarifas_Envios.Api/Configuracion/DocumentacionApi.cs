@@ -4,12 +4,12 @@ internal static class DocumentacionApi
 {
     public static void UsarDocumentacionApi(this WebApplication app)
     {
-        if (app.Environment.IsDevelopment())
-        {
-            app.UseSwaggerUI(opciones => opciones.SwaggerEndpoint("/openapi.yaml", "Tarifas"));
-            app.MapGet("/openapi.yaml", () => Results.File(
-                    Path.Combine(app.Environment.ContentRootPath, "wwwroot", "openapi.yaml"), "application/yaml"))
-                .AllowAnonymous().ExcludeFromDescription();
-        }
+        if (!app.Environment.IsDevelopment()) return;
+
+        const string ruta = "/openapi.yaml";
+        app.UseSwaggerUI(opciones => opciones.SwaggerEndpoint(ruta, "Tarifas"));
+        app.MapGet(ruta, () => Results.File(
+                Path.Combine(app.Environment.ContentRootPath, "wwwroot", "openapi.yaml"), "application/yaml"))
+            .AllowAnonymous().ExcludeFromDescription();
     }
 }

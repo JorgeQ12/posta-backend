@@ -7,7 +7,9 @@
 .env
 .local/
 **/appsettings*.json
-!**/appsettings.example.json
+!/DOTNET_*_MS/*.Api/appsettings.json
+!/DOTNET_*_MS/*.Api/appsettings.Development.json
+!/DOTNET_*_MS/*.Api/appsettings.example.json
 **/*.pem
 **/*.key
 **/*.pfx

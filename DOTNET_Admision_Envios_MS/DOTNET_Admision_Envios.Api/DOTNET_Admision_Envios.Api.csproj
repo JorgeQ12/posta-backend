@@ -6,6 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Update="appsettings*.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest">
+      <DependentUpon>appsettings.json</DependentUpon>
+    </Content>
+    <Content Update="appsettings.Local.json;appsettings.example.json">
+      <DependentUpon>appsettings.json</DependentUpon>
+    </Content>
     <ProjectReference Include="../DOTNET_Admision_Envios.Aplicacion/DOTNET_Admision_Envios.Aplicacion.csproj" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Persistencia/DOTNET_Admision_Envios.Persistencia.csproj" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Integracion/DOTNET_Admision_Envios.Integracion.csproj" />

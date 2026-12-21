@@ -1,0 +1,30 @@
+# Usa el valor de la cookie __Host-sesion como variable privada «sesion».
+# El origen debe coincidir con OrigenPermitido en la configuración de Admisión.
+@host = https://localhost:62192
+@origen = https://localhost:62192
+@numeroGuia = 1000001
+
+### Confirmar la venta con la tarifa inicial
+# Este POST registra una venta. Si cambió la tarifa, actualiza totalAceptado con la cotización vigente.
+POST {{host}}/api/v1/envios
+Origin: {{origen}}
+Cookie: __Host-sesion={{sesion}}
+Content-Type: application/json
+
+{
+  "remitente": {
+    "tipoDocumento": "CC", "documento": "1000000001", "primerNombre": "Ana", "primerApellido": "Díaz",
+    "telefono": "3000000001", "idCiudad": "11001", "direccion": "Calle 10 # 15-20"
+  },
+  "destinatario": {
+    "tipoDocumento": "CC", "documento": "1000000002", "primerNombre": "Luis", "primerApellido": "Vega",
+    "telefono": "3000000002", "idCiudad": "05001", "direccion": "Carrera 15 # 8-30"
+  },
+  "paquete": { "peso": 4, "largo": 0.4, "ancho": 0.3, "alto": 0.2, "valorDeclarado": 80000 },
+  "totalAceptado": 54085.50
+}
+
+### Consultar el envío para imprimir la guía y la factura
+# Asigna a numeroGuia el número recibido al registrar la venta.
+GET {{host}}/api/v1/envios/{{numeroGuia}}
+Cookie: __Host-sesion={{sesion}}

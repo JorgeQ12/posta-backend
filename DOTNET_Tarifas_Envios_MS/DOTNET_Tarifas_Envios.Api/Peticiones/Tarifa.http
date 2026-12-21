@@ -1,0 +1,33 @@
+# Define sesion en el entorno privado del cliente HTTP con la cookie __Host-sesion de Seguridad.
+@host = https://localhost:62369
+@origen = https://localhost:62369
+
+### Precios y recargos con la cookie obtenida al iniciar sesión
+GET {{host}}/api/v1/tarifas/vigente
+Cookie: __Host-sesion={{sesion}}
+Accept: application/json
+
+### Guardar una nueva versión de la tarifa local
+# Define idTarifa en el entorno privado con el valor devuelto por el GET.
+# Esta solicitud cambia los precios. Revisa todos los valores antes de enviarla.
+PUT {{host}}/api/v1/tarifas/vigente
+Origin: {{origen}}
+Cookie: __Host-sesion={{sesion}}
+Content-Type: application/json
+
+{
+  "idTarifa": {{idTarifa}},
+  "precioBase": 46000,
+  "kilosBase": 5,
+  "precioKiloExtra": 2000,
+  "volumenMaximo": 1.2,
+  "valorMaximo": 1500000,
+  "porcentajeIva": 0.19,
+  "recargos": [
+    { "desde": 0, "hasta": 100000, "tasa": 0.01 },
+    { "desde": 100000, "hasta": 500000, "tasa": 0.015 },
+    { "desde": 500000, "hasta": 750000, "tasa": 0.025 },
+    { "desde": 750000, "hasta": 1000000, "tasa": 0.03 },
+    { "desde": 1000000, "hasta": 1500000, "tasa": 0.04 }
+  ]
+}

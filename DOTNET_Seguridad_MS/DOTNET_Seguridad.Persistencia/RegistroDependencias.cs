@@ -14,10 +14,11 @@ public static class RegistroDependencias
 {
     public static IServiceCollection AgregarPersistencia(this IServiceCollection servicios, IConfiguration configuracion)
     {
-        var conexiones = OpcionesConexion.Leer(configuracion);
+        var lectura = LeerConexion(configuracion, "Lectura");
+        var escritura = LeerConexion(configuracion, "Escritura");
 
-        servicios.AddDbContext<ContextoLectura>(opciones => opciones.UseNpgsql(conexiones.Lectura));
-        servicios.AddDbContext<ContextoEscritura>(opciones => opciones.UseNpgsql(conexiones.Escritura,
+        servicios.AddDbContext<ContextoLectura>(opciones => opciones.UseNpgsql(lectura));
+        servicios.AddDbContext<ContextoEscritura>(opciones => opciones.UseNpgsql(escritura,
             postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", "seguridad")));
 
         servicios.AddScoped(typeof(IRepositorioLectura<>), typeof(RepositorioLectura<>));
@@ -27,5 +28,14 @@ public static class RegistroDependencias
         servicios.AddKeyedSingleton(RolUsuario.Consulta, configuracion.GetSection("Consulta").Get<OpcionesCuenta>() ?? new());
         servicios.AddScoped<DatosIniciales>();
         return servicios;
+    }
+
+    private static string LeerConexion(IConfiguration configuracion, string nombre)
+    {
+        var conexion = configuracion.GetConnectionString(nombre);
+        if (string.IsNullOrWhiteSpace(conexion))
+            throw new InvalidOperationException($"Configura ConnectionStrings:{nombre}.");
+
+        return conexion;
     }
 }

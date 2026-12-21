@@ -1,0 +1,8 @@
+# Usa el valor de la cookie __Host-sesion como variable privada «sesion».
+@host = https://localhost:62192
+@tipoDocumento = CC
+@documento = 1000000001
+
+### Consultar los datos del remitente de la venta registrada en Envio.http
+GET {{host}}/api/v1/clientes?tipoDocumento={{tipoDocumento}}&documento={{documento}}
+Cookie: __Host-sesion={{sesion}}

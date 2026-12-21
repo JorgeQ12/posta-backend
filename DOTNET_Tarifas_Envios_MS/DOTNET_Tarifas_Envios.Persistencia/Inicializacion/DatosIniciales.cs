@@ -1,5 +1,5 @@
-using DOTNET_Tarifas_Envios.Dominio.Comunes.Contratos;
 using DOTNET_Tarifas_Envios.Aplicacion.Modulos.Tarifas.Especificaciones.Tarifas;
+using DOTNET_Tarifas_Envios.Dominio.Comunes.Contratos;
 using DOTNET_Tarifas_Envios.Dominio.Modulos.Tarifas.Modelos.Tarifas;
 
 namespace DOTNET_Tarifas_Envios.Persistencia.Inicializacion;
@@ -11,21 +11,22 @@ public sealed class DatosIniciales(
 {
     private const int IdTarifaInicial = 1;
 
+    /// <summary>Completa la tarifa inicial y sus rangos sin sobrescribir precios ni versiones posteriores.</summary>
     public async Task CargarAsync(CancellationToken cancelacion = default)
     {
         if (!await tarifas.AnyAsync(new TarifaPorIdEspecificacion(IdTarifaInicial), cancelacion))
         {
-            tarifas.Agregar(new Tarifa(IdTarifaInicial, precioBase: 45000, kilosBase: 5, precioKiloExtra: 2000,
-                volumenMaximo: 1.2m, valorMaximo: 1500000, porcentajeIva: 0.19m));
+            tarifas.Agregar(new Tarifa(IdTarifaInicial, precioBase: 45_000, kilosBase: 5, precioKiloExtra: 2_000,
+                volumenMaximo: 1.2m, valorMaximo: 1_500_000, porcentajeIva: 0.19m));
         }
 
         Recargo[] iniciales =
         [
-            CrearRecargo(1, 0, 100000, 0.01m),
-            CrearRecargo(2, 100000, 500000, 0.015m),
-            CrearRecargo(3, 500000, 750000, 0.025m),
-            CrearRecargo(4, 750000, 1000000, 0.03m),
-            CrearRecargo(5, 1000000, 1500000, 0.04m)
+            new(IdTarifaInicial, 0, 100_000, 0.01m, idRecargo: 1),
+            new(IdTarifaInicial, 100_000, 500_000, 0.015m, idRecargo: 2),
+            new(IdTarifaInicial, 500_000, 750_000, 0.025m, idRecargo: 3),
+            new(IdTarifaInicial, 750_000, 1_000_000, 0.03m, idRecargo: 4),
+            new(IdTarifaInicial, 1_000_000, 1_500_000, 0.04m, idRecargo: 5)
         ];
 
         var ids = iniciales.Select(r => r.IdRecargo).ToArray();
@@ -42,7 +43,4 @@ public sealed class DatosIniciales(
 
         await unidad.GuardarCambiosAsync(cancelacion);
     }
-
-    private static Recargo CrearRecargo(int id, decimal desde, decimal hasta, decimal tasa) =>
-        new(IdTarifaInicial, desde, hasta, tasa, id);
 }

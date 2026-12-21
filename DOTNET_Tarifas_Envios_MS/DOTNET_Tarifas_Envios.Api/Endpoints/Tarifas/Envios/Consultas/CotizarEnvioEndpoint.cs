@@ -6,6 +6,6 @@ namespace DOTNET_Tarifas_Envios.Api.Endpoints.Tarifas.Envios.Consultas;
 
 internal static class CotizarEnvioEndpoint
 {
-    public static async Task<IResult> Manejar(CotizarEnvioConsulta consulta, IMediator mediador, CancellationToken cancelacion) =>
+    public static async Task<IResult> Manejar(CotizarEnvioConsulta consulta, ISender mediador, CancellationToken cancelacion) =>
         (await mediador.Send(consulta, cancelacion)).ConvertirEnRespuestaHttp();
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using DOTNET_Admision_Envios.Dominio.Modulos.Admision.ObjetosDeValor.Envios;
 
 namespace DOTNET_Admision_Envios.Dominio.Modulos.Admision.Modelos.Envios;
@@ -18,8 +19,8 @@ public sealed class Consecutivo
     public static Consecutivo ParaGuias() => new()
     {
         TipoDocumento = TipoGuia,
-        NumeroInicial = NumeroGuia.Inicial,
-        UltimoNumero = NumeroGuia.Inicial - 1
+        NumeroInicial = NumeroGuia.ConsecutivoInicial,
+        UltimoNumero = NumeroGuia.ConsecutivoInicial - 1
     };
 
     public NumeroGuia SiguienteGuia()
@@ -27,8 +28,9 @@ public sealed class Consecutivo
         if (TipoDocumento != TipoGuia)
             throw new InvalidOperationException("El consecutivo no corresponde a una guía.");
 
-        var siguiente = new NumeroGuia(checked(UltimoNumero + 1));
-        UltimoNumero = siguiente.Valor;
-        return siguiente;
+        var siguiente = checked(UltimoNumero + 1);
+        var guia = new NumeroGuia(siguiente.ToString(CultureInfo.InvariantCulture));
+        UltimoNumero = siguiente;
+        return guia;
     }
 }

@@ -22,8 +22,9 @@ public sealed class ActualizarTarifaVigenteManejador(
 
         var guardada = await unidad.GuardarSiAsync(async ct =>
         {
-            var vigente = await tarifas.FirstOrDefaultAsync(new TarifaVigenteEspecificacion(), ct);
-            if (vigente?.IdTarifa != comando.IdTarifa) return false;
+            var idVigente = await tarifas.FirstOrDefaultAsync(new IdTarifaVigenteEspecificacion(), ct);
+            if (idVigente != comando.IdTarifa) return false;
+
             tarifas.Agregar(nueva);
             return true;
         }, cancelacion);

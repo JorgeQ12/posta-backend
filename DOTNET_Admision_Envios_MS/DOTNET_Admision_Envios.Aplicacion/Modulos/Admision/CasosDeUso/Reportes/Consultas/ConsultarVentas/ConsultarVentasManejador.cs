@@ -11,9 +11,9 @@ public sealed class ConsultarVentasManejador(IRepositorioLectura<Envio> reposito
 {
     public async Task<Resultado<ConsultarVentasRespuesta>> Handle(ConsultarVentasConsulta consulta, CancellationToken ct)
     {
-        var (pagina, tamano) = consulta;
+        var (pagina, tamano, prefijoGuia) = consulta;
         var inicio = (pagina - 1L) * tamano;
-        var criterio = new VentasPorPagina((int)Math.Min(inicio, int.MaxValue), tamano);
+        var criterio = new VentasPorPagina((int)Math.Min(inicio, int.MaxValue), tamano, prefijoGuia);
         // Ardalis omite la paginación al contar y conserva los filtros de la consulta.
         var total = await repositorio.CountAsync(criterio, ct);
         var ventas = inicio >= total ? [] : await repositorio.ListAsync(criterio, ct);

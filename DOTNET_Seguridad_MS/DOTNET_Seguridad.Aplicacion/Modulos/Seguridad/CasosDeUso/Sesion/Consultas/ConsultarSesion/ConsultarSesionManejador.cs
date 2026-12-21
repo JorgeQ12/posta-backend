@@ -8,14 +8,8 @@ namespace DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Consul
 public sealed class ConsultarSesionManejador(ISesionActual sesion)
     : IRequestHandler<ConsultarSesionConsulta, Resultado<ConsultarSesionRespuesta>>
 {
-    public Task<Resultado<ConsultarSesionRespuesta>> Handle(ConsultarSesionConsulta consulta, CancellationToken cancelacion)
-    {
-        var actual = sesion.Consultar();
-        var resultado = actual is null
-            ? Resultado<ConsultarSesionRespuesta>.Fallo(ErroresConsultaSesion.SesionInvalida)
-            : Resultado<ConsultarSesionRespuesta>.Correcto(
-                new(actual.Usuario, actual.ExpiraEnUtc, actual.Rol, actual.Permisos));
-
-        return Task.FromResult(resultado);
-    }
+    public Task<Resultado<ConsultarSesionRespuesta>> Handle(ConsultarSesionConsulta consulta, CancellationToken cancelacion) =>
+        Task.FromResult(sesion.Consultar() is { } actual
+            ? Resultado<ConsultarSesionRespuesta>.Correcto(actual)
+            : Resultado<ConsultarSesionRespuesta>.Fallo(ErroresConsultaSesion.SesionInvalida));
 }

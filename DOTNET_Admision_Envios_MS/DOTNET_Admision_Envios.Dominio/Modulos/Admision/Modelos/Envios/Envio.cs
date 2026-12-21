@@ -5,7 +5,7 @@ namespace DOTNET_Admision_Envios.Dominio.Modulos.Admision.Modelos.Envios;
 
 public sealed class Envio
 {
-    public NumeroGuia NumeroGuia { get; private init; }
+    public string NumeroGuia { get; private init; } = null!;
     public DateTimeOffset FechaCreacion { get; private set; }
     public Guid IdUsuario { get; private init; }
     public long IdRemitente { get; private init; }
@@ -21,7 +21,7 @@ public sealed class Envio
         HistorialCliente destinatario, Paquete paquete, DetalleCobro cobro)
     {
         if (operador == Guid.Empty) throw new ArgumentException("Falta el operador.", nameof(operador));
-        ArgumentOutOfRangeException.ThrowIfLessThan(numero.Valor, NumeroGuia.Inicial);
+        ArgumentNullException.ThrowIfNull(numero);
         ArgumentNullException.ThrowIfNull(paquete);
         ArgumentNullException.ThrowIfNull(cobro);
         ArgumentNullException.ThrowIfNull(remitente);
@@ -29,7 +29,7 @@ public sealed class Envio
 
         return new Envio
         {
-            NumeroGuia = numero, IdUsuario = operador,
+            NumeroGuia = numero.Valor, IdUsuario = operador,
             Remitente = remitente, Destinatario = destinatario,
             IdRemitente = remitente.IdHistorial, IdDestinatario = destinatario.IdHistorial,
             Paquete = paquete, Cobro = cobro

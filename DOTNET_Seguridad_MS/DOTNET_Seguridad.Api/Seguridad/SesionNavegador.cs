@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Comandos.IniciarSesion.Dtos;
-using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Consultas.ConsultarSesion.Dtos;
+using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.CasosDeUso.Sesion.Consultas.ConsultarSesion;
 using DOTNET_Seguridad.Aplicacion.Modulos.Seguridad.Contratos;
 
 namespace DOTNET_Seguridad.Api.Seguridad;
@@ -16,7 +16,7 @@ internal sealed class SesionNavegador(IHttpContextAccessor acceso) : ISesionActu
         Contexto.Response.Cookies.Append(SeguridadApi.CookieSesion, token.Valor, opciones);
     }
 
-    public SesionActualDto? Consultar()
+    public ConsultarSesionRespuesta? Consultar()
     {
         var usuario = Contexto.User;
         if (usuario.Identity?.Name is not string nombre ||
@@ -25,7 +25,7 @@ internal sealed class SesionNavegador(IHttpContextAccessor acceso) : ISesionActu
             return null;
 
         var permisos = usuario.FindAll("permiso").Select(p => p.Value).ToArray();
-        return new SesionActualDto(nombre, DateTimeOffset.FromUnixTimeSeconds(expira).UtcDateTime, rol, permisos);
+        return new ConsultarSesionRespuesta(nombre, DateTimeOffset.FromUnixTimeSeconds(expira).UtcDateTime, rol, permisos);
     }
 
     public void Cerrar()

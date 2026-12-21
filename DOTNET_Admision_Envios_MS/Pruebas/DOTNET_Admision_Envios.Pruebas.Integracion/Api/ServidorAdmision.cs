@@ -77,7 +77,7 @@ public sealed class ServidorAdmision : WebApplicationFactory<Program>
             Simular<RegistrarEnvioComando, RegistrarEnvioRespuesta>(servicios, c =>
             {
                 Assert.Equal(Operador, c.IdUsuario);
-                return new(1000001, fecha, remitente, destino, c.Paquete, cobro);
+                return new("1000001", fecha, remitente, destino, c.Paquete, cobro);
             });
         });
     }

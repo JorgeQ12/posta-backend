@@ -2,12 +2,12 @@ openapi: 3.0.3
 info:
   title: Seguridad
   version: 1.0.0
-  description: Inicio, consulta y cierre de la sesión del operador. Utiliza la sesión del navegador en el mismo origen HTTPS.
+  description: Inicio, consulta y cierre de sesión con una cookie de navegador sobre HTTPS.
 security:
 - CookieSesion: []
 tags:
 - name: Seguridad
-  description: Inicio, consulta y cierre de la sesión del operador.
+  description: Acceso de usuarios con los roles Operador y Consulta.
 paths:
   /api/v1/sesion:
     post:
@@ -73,7 +73,7 @@ paths:
       tags:
       - Seguridad
       operationId: ConsultarSesion
-      summary: Consultar la sesión del operador
+      summary: Consultar la sesión actual
       responses:
         '200':
           description: Usuario, vencimiento, rol y permisos de la sesión actual.
@@ -147,7 +147,7 @@ components:
         permisos:
           type: array
           uniqueItems: true
-          description: Solo el rol Operador puede registrar envíos.
+          description: El rol Operador permite registrar envíos y editar tarifas. Ambos roles permiten consultar ventas, envíos y tarifas.
           items:
             type: string
             enum: [envios.leer, ventas.leer, tarifas.leer, envios.registrar, tarifas.editar]
@@ -182,7 +182,7 @@ components:
               type: string
   responses:
     DatosInvalidos:
-      description: Hay errores de formato, datos inválidos o credenciales simultáneas en la cotización.
+      description: La solicitud tiene un formato inválido, campos desconocidos o credenciales incompletas.
       content:
         application/problem+json:
           schema:
@@ -190,20 +190,22 @@ components:
           example:
             title: Datos incorrectos
             status: 400
-            detail: Revisa los datos e inténtalo de nuevo.
+            detail: Revisa los campos indicados.
             errors:
-              solicitud:
-              - Falta un dato obligatorio o el formato es incorrecto.
+              usuario:
+              - Ingresa el usuario.
+              clave:
+              - Ingresa la contraseña.
     OrigenInvalido:
-      description: El origen del navegador falta o difiere del configurado, o la sesión carece de permiso para esta operación.
+      description: Falta la cabecera Origin o su valor difiere del origen HTTPS permitido.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problema'
           example:
-            title: Origen rechazado
+            title: Forbidden
             status: 403
-            detail: Accede desde la aplicación autorizada.
+            detail: Origen no permitido.
     FormatoNoAdmitido:
       description: La solicitud debe indicar application/json como tipo de contenido.
       content:
@@ -211,9 +213,9 @@ components:
           schema:
             $ref: '#/components/schemas/Problema'
           example:
-            title: Formato no admitido
+            title: Unsupported Media Type
             status: 415
-            detail: Envía los datos en formato JSON.
+            detail: Se requiere application/json.
     ErrorInterno:
       description: Falló la operación por un error inesperado.
       content:
@@ -221,9 +223,9 @@ components:
           schema:
             $ref: '#/components/schemas/Problema'
           example:
-            title: Error interno
+            title: Internal Server Error
             status: 500
-            detail: No se pudo completar la operación. Inténtalo más tarde.
+            detail: No se pudo completar la operación.
     SesionInvalida:
       description: Falta el JWT, es inválido o ha vencido.
       content:
