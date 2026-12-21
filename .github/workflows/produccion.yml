@@ -1,0 +1,49 @@
+name: Desplegar Posta en AWS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  produccion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PIPELINE: posta-backend
+      FUENTE: github/backend.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Empaquetar el commit
+        run: |
+          git archive --format=zip -o "$RUNNER_TEMP/posta.zip" "$GITHUB_SHA" -- DOTNET_*_MS
+          echo "$GITHUB_SHA" > revision.txt
+          zip -q "$RUNNER_TEMP/posta.zip" revision.txt
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-2
+          role-to-assume: arn:aws:iam::034440994006:role/posta-github-backend
+          role-session-name: GitHub-backend-${{ github.run_id }}
+      - name: Iniciar CodePipeline con la versión de este commit
+        run: |
+          version=$(aws s3api put-object --bucket posta-entregas-034440994006-us-east-2 \
+            --key "$FUENTE" --body "$RUNNER_TEMP/posta.zip" --query VersionId --output text)
+          [[ -n "$version" && "$version" != None ]]
+          id=$(aws codepipeline start-pipeline-execution --name "$PIPELINE" \
+            --source-revisions "actionName=Fuentes,revisionType=S3_OBJECT_VERSION_ID,revisionValue=$version" \
+            --query pipelineExecutionId --output text)
+          echo "Ejecución de $PIPELINE $id"
+          while true; do
+            estado=$(aws codepipeline get-pipeline-execution --pipeline-name "$PIPELINE" \
+              --pipeline-execution-id "$id" --query pipelineExecution.status --output text)
+            case "$estado" in
+              Succeeded) echo "Publicado $GITHUB_SHA"; break ;;
+              InProgress|Stopping) sleep 15 ;;
+              *) echo "::error::CodePipeline terminó en $estado"; exit 1 ;;
+            esac
+          done
