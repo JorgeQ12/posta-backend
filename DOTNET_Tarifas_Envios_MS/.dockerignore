@@ -9,4 +9,4 @@
 **/*.pfx
 **/.env
 Pruebas
-**/appsettings.Local.json
+**/appsettings*.json

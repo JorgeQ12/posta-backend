@@ -7,5 +7,5 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=compilacion /salida .
 USER $APP_UID
-EXPOSE 8443 10000
-ENTRYPOINT ["dotnet", "DOTNET_Seguridad.Api.dll"]
+EXPOSE 10000
+ENTRYPOINT ["dotnet", "DOTNET_Seguridad.Api.dll", "--ArchivoPrivado", "/etc/secrets/appsettings.Local.json"]

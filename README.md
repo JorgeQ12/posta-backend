@@ -13,7 +13,7 @@ Posta permite cotizar paquetes, registrar ventas y recuperar la guía y los dato
 
 | Para empezar | Dónde ir |
 |---|---|
-| Ejecutar el backend con Docker | [Inicio rápido](#inicio) · [Swagger local](https://localhost:7443/swagger/index.html) |
+| Abrir la aplicación | [Posta en Vercel](https://angular-admision-envios.vercel.app) · [Inicio local con Visual Studio](#inicio) |
 | Comprobar los servicios en Render | [Seguridad](https://posta-seguridad.onrender.com/salud) · [Tarifas](https://posta-tarifas.onrender.com/salud) · [Admisión](https://posta-admision.onrender.com/salud) |
 | Entender una venta o un cambio de precio | [Diagramas de secuencia](#secuencias) · [Ejemplos HTTP](#api) |
 | Revisar la implementación | [Estructura del repositorio](#estructura) · [Frontend Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) |
@@ -23,52 +23,39 @@ Posta permite cotizar paquetes, registrar ventas y recuperar la guía y los dato
 <a id="inicio"></a>
 ## Inicio rápido
 
-### 1. Obtener el código
+### 1. Preparar las tres API
 
-```bash
-git clone https://github.com/JorgeQ12/posta-backend.git
-cd posta-backend
-```
+Clona [posta-backend](https://github.com/JorgeQ12/posta-backend) desde Visual Studio. Usa las herramientas de ASP.NET y el SDK de .NET 10. Necesitas una base PostgreSQL disponible y un par de claves RSA en formato PEM para desarrollo.
 
-Ejecuta los comandos desde la raíz. Elige una de las dos modalidades para levantar los servicios.
-
-### 2. Ejecutar todo con Docker Compose
-
-```bash
-docker compose up -d --build
-```
-
-[Compose](compose.yaml) ejecuta [la preparación local](Docker/Preparar.ps1) antes de iniciar PostgreSQL. La primera vez genera las contraseñas, las claves para firmar y validar los JWT, los certificados HTTPS y los archivos `appsettings.Local.json`. Es normal que el contenedor `preparar` termine con código `0`.
-
-Entra como `operador` o `consulta`. Encontrarás las contraseñas en `Operador.Clave` y `Consulta.Clave` dentro de `.local/docker/seguridad/appsettings.Local.json`.
-
-Cuando las API hayan terminado de iniciar, puedes comprobar la conexión con `curl --cacert .local/ca.crt https://localhost:7443/salud`.
-
-Los Dockerfiles restauran las dependencias y publican cada API. Nginx escucha en el puerto 443 del contenedor y publica `https://localhost:7443` en el equipo. Se comunica con cada API por HTTPS en el puerto interno `8443`. Abre [Swagger conjunto](https://localhost:7443/swagger/index.html) o descarga [el contrato combinado](https://localhost:7443/openapi.yaml). Usa `docker compose down` para detener el entorno conservando los datos.
-
-### 3. Ejecutar las API por separado con Visual Studio o la CLI
-
-```bash
-docker compose up -d --wait postgres
-```
-
-Compose también crea el `appsettings.Local.json` de cada proyecto `.Api`. Abre la solución del servicio que quieras depurar, selecciona su proyecto `.Api` y pulsa **F5**. Acepta el certificado de desarrollo de .NET si Visual Studio te lo solicita. Para registrar una venta deben estar activas las tres API.
-
-Si prefieres la CLI, ejecuta cada línea en una terminal independiente.
-
-```powershell
-dotnet run --project DOTNET_Seguridad_MS/DOTNET_Seguridad.Api --launch-profile DOTNET_Seguridad.Api
-dotnet run --project DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api --launch-profile DOTNET_Tarifas_Envios.Api
-dotnet run --project DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api --launch-profile DOTNET_Admision_Envios.Api
-```
-
-| Servicio | Perfil de proyecto | HTTP | HTTPS y Swagger |
+| Servicio | Solución | Plantilla | Perfil y puertos HTTP / HTTPS |
 |---|---|---|---|
-| Seguridad | [DOTNET_Seguridad.Api](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/Properties/launchSettings.json) | `http://localhost:62348` | [https://localhost:62347/swagger/index.html](https://localhost:62347/swagger/index.html) |
-| Tarifas | [DOTNET_Tarifas_Envios.Api](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Properties/launchSettings.json) | `http://localhost:62370` | [https://localhost:62369/swagger/index.html](https://localhost:62369/swagger/index.html) |
-| Admisión | [DOTNET_Admision_Envios.Api](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Properties/launchSettings.json) | `http://localhost:62193` | [https://localhost:62192/swagger/index.html](https://localhost:62192/swagger/index.html) |
+| Seguridad | [DOTNET_Seguridad_MS.slnx](DOTNET_Seguridad_MS/DOTNET_Seguridad_MS.slnx) | [appsettings.example.json](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/appsettings.example.json) | [DOTNET_Seguridad.Api](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/Properties/launchSettings.json) · `62348` / [62347](https://localhost:62347/swagger/index.html) |
+| Tarifas | [DOTNET_Tarifas_Envios_MS.slnx](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios_MS.slnx) | [appsettings.example.json](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/appsettings.example.json) | [DOTNET_Tarifas_Envios.Api](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Properties/launchSettings.json) · `62370` / [62369](https://localhost:62369/swagger/index.html) |
+| Admisión | [DOTNET_Admision_Envios_MS.slnx](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios_MS.slnx) | [appsettings.example.json](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/appsettings.example.json) | [DOTNET_Admision_Envios.Api](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Properties/launchSettings.json) · `62193` / [62192](https://localhost:62192/swagger/index.html) |
 
-Los tres perfiles declaran `commandName=Project`, `commandLineArgs=--environment Development` y `launchUrl=swagger/index.html`. Usa HTTPS para conservar la cookie segura. Con las API levantadas directamente, inicia sesión en Seguridad y usa el mismo navegador y el mismo nombre de host `localhost` para las otras dos. El puerto de cada API forma parte del origen admitido por sus peticiones POST y DELETE.
+1. Dentro de cada proyecto `.Api`, copia su plantilla como **`appsettings.Local.json`** en la misma carpeta. Completa `ConnectionStrings:Lectura` y `ConnectionStrings:Escritura` con los datos de [tu base y sus permisos](#configuracion).
+2. Usa la misma clave pública en los tres servicios y la privada solo en Seguridad. Las plantillas esperan `.local/jwt.pub` y `.local/jwt.key` en la raíz del repositorio. Si están en otra ubicación, cambia las rutas en cada archivo privado.
+3. En Seguridad, define `Operador:Clave` y `Consulta:Clave` para la carga inicial. Conserva los nombres `operador` y `consulta` para seguir los ejemplos.
+
+> [!IMPORTANT]
+> Solo se versiona `appsettings.example.json` por servicio. Guarda las credenciales y claves fuera de Git. [`.gitignore`](.gitignore) excluye los archivos privados, la carpeta `.local/` y los archivos `*.cookies`.
+
+### 2. Iniciar con Visual Studio
+
+Abre la solución del servicio, selecciona el perfil del proyecto `.Api` y pulsa **F5**. Acepta el certificado HTTPS de desarrollo si Visual Studio lo solicita. El perfil usa `--environment Development --ArchivoPrivado appsettings.Local.json` y abre Swagger. Cada API aplica sus migraciones pendientes y agrega los datos iniciales que falten.
+
+Puedes depurar cada servicio por separado. Para registrar una venta, abre las tres soluciones en instancias distintas de Visual Studio y deja las tres API en ejecución.
+
+### 3. Probar una venta
+
+Usa las tres pestañas de Swagger en **el mismo navegador**, siempre con `https://localhost`. La cookie segura se comparte entre los puertos del mismo host.
+
+1. En [Seguridad](https://localhost:62347/swagger/index.html), inicia sesión con `POST /api/v1/sesion` y la cuenta `operador`.
+2. En [Tarifas](https://localhost:62369/swagger/index.html), ejecuta `POST /api/v1/envios/cotizacion`. Con la tarifa inicial, el [ejemplo de 4 kg](#operacion-5) da **$54.085,50**.
+3. En [Admisión](https://localhost:62192/swagger/index.html), consulta las ciudades y registra el envío con `POST /api/v1/envios`. Usa el total de la cotización en `totalAceptado`. Consulta la guía devuelta en `GET /api/v1/envios/{numeroGuia}`.
+4. Cierra la sesión en Seguridad con `DELETE /api/v1/sesion`.
+
+Para usar la interfaz de Posta en tu equipo, sigue el [manual de Angular](https://github.com/JorgeQ12/Angular_Admision_Envios). El cliente local distribuye las solicitudes entre los tres perfiles HTTPS.
 
 <a id="arquitectura"></a>
 ## Arquitectura
@@ -83,10 +70,13 @@ Los tres perfiles declaran `commandName=Project`, `commandLineArgs=--environment
 
 ```mermaid
 graph TD
-    U["Angular o cURL"] -->|HTTPS| W["Nginx local o proxy del frontend"]
+    C["Angular"] -->|HTTPS| W["Servidor local de Angular o Vercel"]
     W -->|Sesión| S["Seguridad"]
     W -->|Tarifa y cotización| T["Tarifas"]
     W -->|Ciudades, envíos y ventas| A["Admisión"]
+    D["Swagger o cURL local"] -->|62347| S
+    D -->|62369| T
+    D -->|62192| A
     A -->|HTTPS · cotización con Bearer| T
     subgraph PG["PostgreSQL 17 · admision_envios"]
         DS[("seguridad")]
@@ -140,7 +130,7 @@ sequenceDiagram
 ```
 
 <details>
-<summary><strong>Cómo se prepara una base nueva y qué pasa al reiniciar</strong></summary>
+<summary><strong>Cómo se inicializan los esquemas y qué pasa al reiniciar</strong></summary>
 
 Una vez preparados los esquemas y permisos, cada servicio ejecuta sus propias migraciones. Con la inicialización habilitada, un segundo arranque conserva los cambios hechos sobre la tarifa y el último número asignado.
 
@@ -265,10 +255,7 @@ posta-backend/
 │   │   │   └── SeguridadApi.cs
 │   │   ├── wwwroot/
 │   │   │   └── openapi.yaml
-│   │   ├── appsettings.Development.json
-│   │   ├── appsettings.Docker.json
-│   │   ├── appsettings.json
-│   │   ├── appsettings.Production.json
+│   │   ├── appsettings.example.json
 │   │   ├── DOTNET_Admision_Envios.Api.csproj
 │   │   └── Program.cs
 │   ├── DOTNET_Admision_Envios.Aplicacion/
@@ -448,10 +435,7 @@ posta-backend/
 │   │   │   └── SesionNavegador.cs
 │   │   ├── wwwroot/
 │   │   │   └── openapi.yaml
-│   │   ├── appsettings.Development.json
-│   │   ├── appsettings.Docker.json
-│   │   ├── appsettings.json
-│   │   ├── appsettings.Production.json
+│   │   ├── appsettings.example.json
 │   │   ├── DOTNET_Seguridad.Api.csproj
 │   │   └── Program.cs
 │   ├── DOTNET_Seguridad.Aplicacion/
@@ -588,10 +572,7 @@ posta-backend/
 │   │   │   └── SeguridadApi.cs
 │   │   ├── wwwroot/
 │   │   │   └── openapi.yaml
-│   │   ├── appsettings.Development.json
-│   │   ├── appsettings.Docker.json
-│   │   ├── appsettings.json
-│   │   ├── appsettings.Production.json
+│   │   ├── appsettings.example.json
 │   │   ├── DOTNET_Tarifas_Envios.Api.csproj
 │   │   └── Program.cs
 │   ├── DOTNET_Tarifas_Envios.Aplicacion/
@@ -686,91 +667,67 @@ posta-backend/
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── DOTNET_Tarifas_Envios_MS.slnx
-├── BaseDatos/
-│   ├── Inicializar.sql
-│   └── PrepararRender.ps1
-├── Docker/
-│   ├── openapi.yaml
-│   ├── Preparar.ps1
-│   └── servicios.conf
 ├── .gitattributes
 ├── .gitignore
-├── compose.yaml
-├── README.md
-└── render.yaml
+└── README.md
 ```
 
 </details>
 
-## Requisitos previos y bases de datos
+<a id="configuracion"></a>
+## Configuración y base de datos
 
-| Herramienta | Cuándo se necesita |
-|---|---|
-| Docker con Compose v2 | Único requisito para iniciar el backend completo. El contenedor de preparación incluye PowerShell y OpenSSL. |
-| SDK de .NET 10 | Restaurar, probar, compilar y ejecutar las soluciones directamente. Visual Studio con soporte para .NET 10 y desarrollo web es opcional. |
-| Bash o Git Bash con cURL | Ejecutar los ejemplos de consumo. También se puede importar [OpenAPI 3.0.3](Docker/openapi.yaml) en Postman. |
+### Conexiones y permisos
 
-PostgreSQL 17 aloja la base `admision_envios`. Npgsql conecta EF Core con cada esquema. `ConnectionStrings:Lectura` y `ConnectionStrings:Escritura` separan los permisos incluso cuando apuntan al mismo servidor. En Compose, PostgreSQL escucha en `postgres:5432` y se publica solo en `127.0.0.1:5449`.
+Las plantillas usan PostgreSQL 17 en `127.0.0.1:5432` y la base `admision_envios` como ejemplo. La base y sus usuarios deben existir antes de iniciar las API. Ajusta servidor, puerto, base, usuarios y contraseñas según tu instalación.
 
-| Esquema | Usuario de lectura | Usuario de escritura | Tablas de negocio |
+| Esquema | Lectura | Escritura y migraciones | Tablas de negocio |
 |---|---|---|---|
 | `seguridad` | `lectura_seguridad` | `app_seguridad` | `Usuarios` |
 | `tarifas` | `lectura_tarifas` | `app_tarifas` | `Tarifas`, `Recargos` |
 | `admision` | `lectura_admision` | `app_admision` | `Ciudades`, `Clientes`, `HistorialCliente`, `Consecutivos`, `Guias`, `DetalleCobro` |
 
-[Inicializar.sql](BaseDatos/Inicializar.sql) prepara los roles y esquemas. Con `BaseDatos:Inicializar` activo, cada API ejecuta sus migraciones y completa los datos faltantes. La carga inicial incluye las cuentas configuradas, 32 capitales, la tarifa con cinco rangos y el consecutivo de guías. La primera venta de una base recién preparada recibe la guía `1000001`. La persistencia en memoria se usa en pruebas de Seguridad y Tarifas.
+- **Lectura** requiere acceso al esquema y `SELECT` en las tablas que consulta, incluidas las nuevas tablas que creen las migraciones.
+- **Escritura** requiere leer y modificar datos y ejecutar las operaciones DDL de EF Core en el esquema del servicio. Si el esquema aún no existe, el usuario necesita permiso para crearlo en la base.
+- **Solo en desarrollo** puedes usar el mismo propietario en ambas cadenas. Conserva las dos entradas para que funcionen los contextos de lectura y escritura.
 
-<a id="configuracion"></a>
-## Configuración, secretos y cadenas de conexión
-
-Las API cargan `appsettings.json` y el archivo del perfil activo. La propiedad `ArchivoPrivado` indica la ubicación de `appsettings.Local.json`. En desarrollo está en el proyecto de cada API. En Docker y Render se monta en `/etc/secrets/appsettings.Local.json`. Si el perfil proporciona una ruta, el archivo es obligatorio y se lee al arrancar. Reinicia la API si lo modificas. Las pruebas usan valores en memoria y omiten la configuración privada.
-
-| Entorno | Configuración por API | Datos privados y acceso |
-|---|---|---|
-| Visual Studio y CLI | `appsettings.Development.json` y `Properties/launchSettings.json` | El contenedor `preparar` genera el JSON local de cada `.Api`. PostgreSQL está en `127.0.0.1:5449`. |
-| Docker Compose | `appsettings.Docker.json`, seleccionado con `--environment Docker` | El contenedor `preparar` crea un JSON por servicio en `.local/docker/`. Compose monta cada archivo en modo de solo lectura. |
-| Render | `appsettings.Production.json` | Carga los archivos privados de cada servicio como Secret Files. Kestrel escucha en HTTP 10000 detrás del proxy HTTPS. |
-
-### Claves de configuración
-
-| Clave | Servicio | Función |
-|---|---|---|
-| `ConnectionStrings:Lectura`, `ConnectionStrings:Escritura` | Los tres | Dos conexiones completas de Npgsql por servicio. Los JSON de desarrollo y Docker aportan la plantilla sin contraseña. |
-| `BaseDatos:Inicializar` | Los tres | Activa la preparación de la base al arrancar. Valor inicial `true`. |
-| `OrigenPermitido` | Los tres | Origen HTTPS exacto del cliente, con puerto cuando corresponda y sin barra final. En Compose es `https://localhost:7443`. |
-| `Jwt:Emisor`, `Jwt:ClavePublica` | Los tres | Emisor `DOTNET_Seguridad_MS` y ruta a la clave pública RSA para validar tokens. |
-| `Jwt:ClavePrivada`, `Jwt:DuracionMinutos` | Seguridad | Clave para firmar y vigencia predeterminada de 15 minutos. Solo Seguridad recibe la clave privada. |
-| `Operador:Usuario`, `Operador:Clave`, `Consulta:Usuario`, `Consulta:Clave` | Seguridad | Datos de las cuentas iniciales. Las contraseñas se guardan como hashes en PostgreSQL. |
-| `Tarifas:Url`, `Tarifas:TiempoEspera`, `Tarifas:ConexionesMaximas` | Admisión | Cliente de Tarifas. URL local `https://localhost:62369/` o `https://tarifas:8443/` en Compose. Por defecto 5 segundos y 32 conexiones. Producción amplía la espera a 90 segundos. |
-| `Kestrel:Endpoints:Https:Url`, `Kestrel:Endpoints:Https:Certificate:Path` y `KeyPath` | Docker | Puerto 8443 y archivos `local.crt` y `local.key` en `/run/secrets`. |
-| `Kestrel:Endpoints:Http:Url`, `HttpsEnProxy` | Producción | Puerto 10000 y terminación TLS en el proxy. |
-| `Logging:LogLevel` | Los tres | Filtra mensajes generales, de ASP.NET Core y de comandos de EF Core. |
-
-Ejemplo de las plantillas de Admisión en desarrollo. El contenedor `preparar` añade la contraseña a cada cadena en el archivo privado.
+Ejemplo parcial para Admisión. Sustituye los marcadores en tu archivo privado.
 
 ```json
 {
   "ConnectionStrings": {
-    "Lectura": "Host=127.0.0.1;Port=5449;Database=admision_envios;GSS Encryption Mode=Disable;Username=lectura_admision",
-    "Escritura": "Host=127.0.0.1;Port=5449;Database=admision_envios;GSS Encryption Mode=Disable;Username=app_admision"
+    "Lectura": "Host=127.0.0.1;Port=5432;Database=admision_envios;Username=lectura_admision;Password=<clave-lectura>",
+    "Escritura": "Host=127.0.0.1;Port=5432;Database=admision_envios;Username=app_admision;Password=<clave-escritura>"
   }
 }
 ```
 
-### Credenciales locales y permisos de PostgreSQL
+### Configuración de cada servicio
 
-PostgreSQL recibe las credenciales del administrador local y de los seis roles desde `.local/postgres/`. Cada API usa exclusivamente sus dos cadenas privadas. Solo Seguridad recibe la clave privada de firma. Los demás servicios verifican los JWT con la clave pública.
+`ArchivoPrivado` indica el JSON que la API lee al arrancar. La ruta del perfil de Visual Studio se resuelve desde el directorio del proyecto `.Api`. Reinicia el servicio al editar el archivo.
 
-El primer arranque funciona sin `.env`. Si vienes de una instalación anterior, conserva ese archivo para recuperar las claves existentes. Mantén `.local/`, los JSON privados, las cookies y `.env` fuera de Git. Guarda una copia privada de la configuración junto con el respaldo de la base. El volumen `datos` de PostgreSQL se conserva al ejecutar `docker compose down`.
+| Propiedad | Servicio | Valor local o propósito |
+|---|---|---|
+| `ConnectionStrings:Lectura` y `ConnectionStrings:Escritura` | Todos | Dos cadenas Npgsql completas. |
+| `BaseDatos:Inicializar` | Todos | `true` aplica migraciones pendientes y carga los registros que faltan. |
+| `OrigenPermitido` | Todos | Origen HTTPS exacto de cada Swagger, incluido el puerto, sin barra final. |
+| `Jwt:Emisor` y `Jwt:ClavePublica` | Todos | `DOTNET_Seguridad_MS` y `../../.local/jwt.pub`. |
+| `Jwt:ClavePrivada` y `Jwt:DuracionMinutos` | Seguridad | `../../.local/jwt.key` y 15 minutos de vigencia. |
+| `Operador` y `Consulta` | Seguridad | Cada cuenta inicial tiene `Usuario` y `Clave`. Los nombres deben ser distintos. |
+| `Tarifas:Url`, `Tarifas:TiempoEspera` y `Tarifas:ConexionesMaximas` | Admisión | `https://localhost:62369/`, `00:00:05` y 32 conexiones. |
+| `Logging:LogLevel` | Todos | Nivel de registro general, de ASP.NET Core y de EF Core. |
+| `HttpsEnProxy` y `Kestrel:Endpoints:Http:Url` | Todos en Render | [Terminación HTTPS y puerto interno](#despliegue). |
 
-Busca la clave de acceso del operador en `Operador.Clave` dentro de `.local/docker/seguridad/appsettings.Local.json` o en el JSON privado de Seguridad si utilizas Visual Studio. Para la cuenta de consulta usa `Consulta.Clave`. El inicializador conserva la configuración existente. Cambiar los valores de carga inicial no rota las credenciales de cuentas ya creadas.
+La carga inicial crea las cuentas configuradas, la tarifa con cinco rangos, 32 capitales y el consecutivo de guías. La primera venta en una base nueva recibe la guía `1000001`. Los siguientes arranques conservan los datos existentes. Para cambiar la contraseña de una cuenta existente se necesita actualizar su credencial en la base, ya que la carga inicial solo crea las cuentas que falten.
 
-| Cuenta local | Rol | Permisos |
+### Sesión y permisos
+
+| Cuenta de ejemplo | Rol | Permisos |
 |---|---|---|
 | `operador` | `Operador` | `envios.leer`, `ventas.leer`, `tarifas.leer`, `envios.registrar` |
 | `consulta` | `Consulta` | `envios.leer`, `ventas.leer`, `tarifas.leer` |
 
-La cookie se emite con `Path=/`, `Secure`, `HttpOnly` y `SameSite=Strict`. En el navegador las llamadas de negocio deben compartir origen. Los POST y DELETE comprueban la cabecera `Origin`, incluido el inicio de sesión. Los POST requieren `Content-Type: application/json`. Los modelos rechazan propiedades JSON desconocidas.
+Seguridad guarda el hash de cada contraseña. El navegador conserva el JWT en la cookie `__Host-sesion` con `Path=/`, `Secure`, `HttpOnly` y `SameSite=Strict`. Las solicitudes POST y DELETE con el navegador validan `Origin`, incluido el inicio de sesión. Los POST requieren `Content-Type: application/json`. Las API rechazan propiedades JSON desconocidas.
 
 <a id="api"></a>
 
@@ -782,7 +739,7 @@ Las tres API utilizan Minimal APIs con Carter. Cada módulo registra sus rutas e
 
 Cada ruta enlaza con su ejemplo de uso. Despliega la operación para consultar el contrato completo y el comando de cURL.
 
-Las nueve primeras filas cubren las operaciones de negocio. Las siguientes distinguen los puertos de cada servicio, los recursos de desarrollo y las rutas del proxy local. Las llamadas internas de Admisión a Tarifas reutilizan la operación de cotización.
+Hay nueve operaciones de negocio. Cada API también expone `/salud`. Los perfiles de desarrollo habilitan `/openapi.yaml` y `/swagger/index.html`. Admisión reutiliza la cotización de Tarifas al registrar una venta.
 
 | Método | Ruta | Servicio y responsable | Función | Autorización | Entrada | Respuesta |
 |---|---|---|---|---|---|---|
@@ -798,19 +755,19 @@ Las nueve primeras filas cubren las operaciones de negocio. Las siguientes disti
 | `GET` | [`/salud`](#operacion-10) | Seguridad · `Program.cs` | Comprobar salud | Pública | Sin cuerpo | `200` `text/plain` |
 | `GET` | [`/salud`](#operacion-11) | Tarifas · `Program.cs` | Comprobar salud | Pública | Sin cuerpo | `200` `text/plain` |
 | `GET` | [`/salud`](#operacion-12) | Admisión · `Program.cs` | Comprobar salud | Pública | Sin cuerpo | `200` `text/plain` |
-| `GET` | [`/openapi.yaml`](#operacion-13) | Seguridad · `DocumentacionApi.cs` | Descargar el contrato | Pública en entorno local | Sin cuerpo | `200` `application/yaml` |
-| `GET` | [`/openapi.yaml`](#operacion-14) | Tarifas · `DocumentacionApi.cs` | Descargar el contrato | Pública en entorno local | Sin cuerpo | `200` `application/yaml` |
-| `GET` | [`/openapi.yaml`](#operacion-15) | Admisión · `DocumentacionApi.cs` | Descargar el contrato | Pública en entorno local | Sin cuerpo | `200` `application/yaml` |
-| `GET` | [`/swagger/index.html`](#operacion-16) | Seguridad · `DocumentacionApi.cs` | Abrir Swagger UI | Pública en entorno local | Sin cuerpo | `200` `text/html` |
-| `GET` | [`/swagger/index.html`](#operacion-17) | Tarifas · `DocumentacionApi.cs` | Abrir Swagger UI | Pública en entorno local | Sin cuerpo | `200` `text/html` |
-| `GET` | [`/swagger/index.html`](#operacion-18) | Admisión · `DocumentacionApi.cs` | Abrir Swagger UI | Pública en entorno local | Sin cuerpo | `200` `text/html` |
-| `GET` | [`/`](#operacion-19) | Nginx · Compose | Redirige al inicio de Swagger UI. | Pública local | Sin cuerpo | `302` Redirección |
-| `GET` | [`/openapi.yaml`](#operacion-20) | Nginx · Compose | Sirve el contrato combinado de los tres servicios. | Pública local | Sin cuerpo | `200` YAML |
-| `GET` | [`/swagger/index.html`](#operacion-21) | Nginx · Compose | Entrega la interfaz conjunta en Compose. | Pública local | Sin cuerpo | `200` HTML |
+| `GET` | [`/openapi.yaml`](#operacion-13) | Seguridad · `DocumentacionApi.cs` | Descargar el contrato | Pública en desarrollo | Sin cuerpo | `200` `application/yaml` |
+| `GET` | [`/openapi.yaml`](#operacion-14) | Tarifas · `DocumentacionApi.cs` | Descargar el contrato | Pública en desarrollo | Sin cuerpo | `200` `application/yaml` |
+| `GET` | [`/openapi.yaml`](#operacion-15) | Admisión · `DocumentacionApi.cs` | Descargar el contrato | Pública en desarrollo | Sin cuerpo | `200` `application/yaml` |
+| `GET` | [`/swagger/index.html`](#operacion-16) | Seguridad · `DocumentacionApi.cs` | Abrir Swagger UI | Pública en desarrollo | Sin cuerpo | `200` `text/html` |
+| `GET` | [`/swagger/index.html`](#operacion-17) | Tarifas · `DocumentacionApi.cs` | Abrir Swagger UI | Pública en desarrollo | Sin cuerpo | `200` `text/html` |
+| `GET` | [`/swagger/index.html`](#operacion-18) | Admisión · `DocumentacionApi.cs` | Abrir Swagger UI | Pública en desarrollo | Sin cuerpo | `200` `text/html` |
 
 ### Ejemplos de solicitudes y respuestas
 
-Los comandos de negocio utilizan Bash o Git Bash desde la raíz del backend, con Docker Compose en ejecución. Usa la clave local generada para `Operador.Clave` en `.local/docker/seguridad/appsettings.Local.json` para poder confirmar la venta. Los identificadores, importes y fechas de los ejemplos son ilustrativos. Ejecuta las operaciones en orden y conserva la misma terminal.
+<details>
+<summary><strong>Cómo ejecutar los ejemplos opcionales con cURL</strong></summary>
+
+Con las API iniciadas desde Visual Studio, usa Bash o Git Bash y una versión de cURL que confíe en el certificado HTTPS de desarrollo. Desde la raíz del repositorio, introduce el valor de `Operador:Clave` del archivo privado de Seguridad.
 
 ```bash
 umask 077
@@ -818,7 +775,11 @@ read -r -s -p 'Clave local de operador: ' CLAVE_OPERADOR
 printf '\n'
 ```
 
-La primera llamada guarda la cookie en `.local/sesion.txt`. Trátala como una credencial y mantén el archivo fuera del repositorio. En Postman importa [el contrato](Docker/openapi.yaml), conserva las cookies, confía en la CA local y añade `Origin: https://localhost:7443` a los POST y DELETE.
+Ejecuta las operaciones de negocio en orden, en la misma terminal. La primera guarda la cookie en `sesion.cookies`, archivo excluido de Git. Trátalo como una credencial. Los números de guía, fechas e importes son ilustrativos.
+
+Si prefieres Postman, importa los [contratos por servicio](#arquitectura) y conserva las cookies entre llamadas. En POST y DELETE envía `Origin` con el origen HTTPS de la API que recibe la petición, incluido su puerto.
+
+</details>
 
 <a id="operacion-1"></a>
 <details>
@@ -858,14 +819,16 @@ Valida el hash de la contraseña y entrega la cookie de sesión. El ejemplo iden
 **cURL**
 
 ```bash
-printf '{"usuario":"operador","clave":"%s"}' "$CLAVE_OPERADOR" | \
-  curl --cacert .local/ca.crt -sS -X POST "https://localhost:7443/api/v1/sesion" \
-  -c .local/sesion.txt \
-  -H "Origin: https://localhost:7443" \
+CLAVE_JSON=${CLAVE_OPERADOR//\\/\\\\}
+CLAVE_JSON=${CLAVE_JSON//\"/\\\"}
+printf '{"usuario":"operador","clave":"%s"}' "$CLAVE_JSON" | \
+  curl -sS -X POST "https://localhost:62347/api/v1/sesion" \
+  -c sesion.cookies \
+  -H "Origin: https://localhost:62347" \
   -H "Accept: application/json" \
   -H "Content-Type: application/json" \
   --data-binary @-
-unset CLAVE_OPERADOR
+unset CLAVE_OPERADOR CLAVE_JSON
 ```
 
 </details>
@@ -901,8 +864,8 @@ Recupera usuario, vencimiento, rol y permisos. La aplicación recupera la sesió
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X GET "https://localhost:7443/api/v1/sesion" \
-  -b .local/sesion.txt \
+curl -sS -X GET "https://localhost:62347/api/v1/sesion" \
+  -b sesion.cookies \
   -H "Accept: application/json"
 ```
 
@@ -962,8 +925,8 @@ Lista las ciudades por nombre. Los dos selectores usan el mismo catálogo. Conse
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X GET "https://localhost:7443/api/v1/ciudades" \
-  -b .local/sesion.txt \
+curl -sS -X GET "https://localhost:62192/api/v1/ciudades" \
+  -b sesion.cookies \
   -H "Accept: application/json"
 ```
 
@@ -1024,8 +987,8 @@ Devuelve precios, límites, IVA y rangos de recargo. Cada rango excluye `desde` 
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X GET "https://localhost:7443/api/v1/tarifas/vigente" \
-  -b .local/sesion.txt \
+curl -sS -X GET "https://localhost:62369/api/v1/tarifas/vigente" \
+  -b sesion.cookies \
   -H "Accept: application/json"
 ```
 
@@ -1075,9 +1038,9 @@ Calcula el precio sin registrar una guía. El peso se expresa en kg, las tres di
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X POST "https://localhost:7443/api/v1/envios/cotizacion" \
-  -b .local/sesion.txt \
-  -H "Origin: https://localhost:7443" \
+curl -sS -X POST "https://localhost:62369/api/v1/envios/cotizacion" \
+  -b sesion.cookies \
+  -H "Origin: https://localhost:62369" \
   -H "Accept: application/json" \
   -H "Content-Type: application/json" \
   --data-binary '{"peso":4,"largo":0.4,"ancho":0.3,"alto":0.2,"valorDeclarado":80000}'
@@ -1177,9 +1140,9 @@ Revalida el cobro y asigna una guía al registrar la venta. Usa el total aceptad
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X POST "https://localhost:7443/api/v1/envios" \
-  -b .local/sesion.txt \
-  -H "Origin: https://localhost:7443" \
+curl -sS -X POST "https://localhost:62192/api/v1/envios" \
+  -b sesion.cookies \
+  -H "Origin: https://localhost:62192" \
   -H "Accept: application/json" \
   -H "Content-Type: application/json" \
   --data-binary '{"remitente":{"tipoDocumento":"CC","documento":"1000000001","primerNombre":"Ana","primerApellido":"Díaz","telefono":"3000000001","idCiudad":"11001","direccion":"Calle 10 # 15-20"},"destinatario":{"tipoDocumento":"CC","documento":"1000000002","primerNombre":"Luis","primerApellido":"Vega","telefono":"3000000002","idCiudad":"05001","direccion":"Carrera 15 # 8-30"},"paquete":{"peso":4,"largo":0.4,"ancho":0.3,"alto":0.2,"valorDeclarado":80000},"totalAceptado":54085.5}'
@@ -1268,8 +1231,8 @@ Recupera los datos originales de la venta. Permite volver a imprimir la guía y 
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X GET "https://localhost:7443/api/v1/envios/1000001" \
-  -b .local/sesion.txt \
+curl -sS -X GET "https://localhost:62192/api/v1/envios/1000001" \
+  -b sesion.cookies \
   -H "Accept: application/json"
 ```
 
@@ -1316,8 +1279,8 @@ Lista las ventas por número de guía descendente. Cada venta ocupa una fila. Un
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X GET "https://localhost:7443/api/v1/reportes/ventas?pagina=1&tamano=20" \
-  -b .local/sesion.txt \
+curl -sS -X GET "https://localhost:62192/api/v1/reportes/ventas?pagina=1&tamano=20" \
+  -b sesion.cookies \
   -H "Accept: application/json"
 ```
 
@@ -1340,14 +1303,12 @@ Retira la cookie del navegador. La respuesta caduca la cookie y cURL actualiza s
 **cURL**
 
 ```bash
-curl --cacert .local/ca.crt -sS -X DELETE "https://localhost:7443/api/v1/sesion" \
-  -b .local/sesion.txt \
-  -c .local/sesion.txt \
-  -H "Origin: https://localhost:7443" \
+curl -sS -X DELETE "https://localhost:62347/api/v1/sesion" \
+  -b sesion.cookies \
+  -c sesion.cookies \
+  -H "Origin: https://localhost:62347" \
   -o /dev/null -w "HTTP %{http_code}\n"
 ```
-
-Las siguientes llamadas directas usan los tres perfiles de desarrollo y el certificado confiable de .NET. En Compose, `https://localhost:7443/salud` corresponde solo a Admisión por la ruta predeterminada del proxy.
 
 </details>
 
@@ -1403,7 +1364,7 @@ curl -sS -X GET "https://localhost:62192/salud" -H "Accept: text/plain"
 <details>
 <summary><code>GET /openapi.yaml</code> &nbsp; <strong>Descargar el contrato en Seguridad</strong></summary>
 
-**`GET /openapi.yaml`** · [Seguridad · DocumentacionApi.cs](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/Configuracion/DocumentacionApi.cs) · Pública en entorno local.
+**`GET /openapi.yaml`** · [Seguridad · DocumentacionApi.cs](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/Configuracion/DocumentacionApi.cs) · Pública en desarrollo.
 
 **Entrada** · Sin cuerpo ni parámetros. Perfil `DOTNET_Seguridad.Api` en HTTPS local.
 
@@ -1419,7 +1380,7 @@ curl -sS -X GET "https://localhost:62347/openapi.yaml" -H "Accept: application/y
 <details>
 <summary><code>GET /openapi.yaml</code> &nbsp; <strong>Descargar el contrato en Tarifas</strong></summary>
 
-**`GET /openapi.yaml`** · [Tarifas · DocumentacionApi.cs](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en entorno local.
+**`GET /openapi.yaml`** · [Tarifas · DocumentacionApi.cs](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en desarrollo.
 
 **Entrada** · Sin cuerpo ni parámetros. Perfil `DOTNET_Tarifas_Envios.Api` en HTTPS local.
 
@@ -1435,7 +1396,7 @@ curl -sS -X GET "https://localhost:62369/openapi.yaml" -H "Accept: application/y
 <details>
 <summary><code>GET /openapi.yaml</code> &nbsp; <strong>Descargar el contrato en Admisión</strong></summary>
 
-**`GET /openapi.yaml`** · [Admisión · DocumentacionApi.cs](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en entorno local.
+**`GET /openapi.yaml`** · [Admisión · DocumentacionApi.cs](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en desarrollo.
 
 **Entrada** · Sin cuerpo ni parámetros. Perfil `DOTNET_Admision_Envios.Api` en HTTPS local.
 
@@ -1451,7 +1412,7 @@ curl -sS -X GET "https://localhost:62192/openapi.yaml" -H "Accept: application/y
 <details>
 <summary><code>GET /swagger/index.html</code> &nbsp; <strong>Abrir Swagger UI en Seguridad</strong></summary>
 
-**`GET /swagger/index.html`** · [Seguridad · DocumentacionApi.cs](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/Configuracion/DocumentacionApi.cs) · Pública en entorno local.
+**`GET /swagger/index.html`** · [Seguridad · DocumentacionApi.cs](DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/Configuracion/DocumentacionApi.cs) · Pública en desarrollo.
 
 **Entrada** · Sin cuerpo ni parámetros. Perfil `DOTNET_Seguridad.Api` en HTTPS local.
 
@@ -1467,7 +1428,7 @@ curl -sS -X GET "https://localhost:62347/swagger/index.html" -H "Accept: text/ht
 <details>
 <summary><code>GET /swagger/index.html</code> &nbsp; <strong>Abrir Swagger UI en Tarifas</strong></summary>
 
-**`GET /swagger/index.html`** · [Tarifas · DocumentacionApi.cs](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en entorno local.
+**`GET /swagger/index.html`** · [Tarifas · DocumentacionApi.cs](DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en desarrollo.
 
 **Entrada** · Sin cuerpo ni parámetros. Perfil `DOTNET_Tarifas_Envios.Api` en HTTPS local.
 
@@ -1483,7 +1444,7 @@ curl -sS -X GET "https://localhost:62369/swagger/index.html" -H "Accept: text/ht
 <details>
 <summary><code>GET /swagger/index.html</code> &nbsp; <strong>Abrir Swagger UI en Admisión</strong></summary>
 
-**`GET /swagger/index.html`** · [Admisión · DocumentacionApi.cs](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en entorno local.
+**`GET /swagger/index.html`** · [Admisión · DocumentacionApi.cs](DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/Configuracion/DocumentacionApi.cs) · Pública en desarrollo.
 
 **Entrada** · Sin cuerpo ni parámetros. Perfil `DOTNET_Admision_Envios.Api` en HTTPS local.
 
@@ -1491,54 +1452,6 @@ curl -sS -X GET "https://localhost:62369/swagger/index.html" -H "Accept: text/ht
 
 ```bash
 curl -sS -X GET "https://localhost:62192/swagger/index.html" -H "Accept: text/html"
-```
-
-</details>
-
-<a id="operacion-19"></a>
-<details>
-<summary><code>GET /</code> &nbsp; <strong>Abrir la raíz del proxy</strong></summary>
-
-**`GET /`** · [Nginx local](Docker/servicios.conf) · Pública en Compose.
-
-**Entrada** · Sin cuerpo ni parámetros. Redirige al inicio de Swagger UI.
-
-**Respuesta** · `302 Found` y `Location: /swagger/index.html` sin datos de negocio.
-
-```bash
-curl --cacert .local/ca.crt -sS -i -X GET "https://localhost:7443/"
-```
-
-</details>
-
-<a id="operacion-20"></a>
-<details>
-<summary><code>GET /openapi.yaml</code> &nbsp; <strong>Descargar el contrato combinado</strong></summary>
-
-**`GET /openapi.yaml`** · [Nginx local](Docker/servicios.conf) · Pública en Compose.
-
-**Entrada** · Sin cuerpo ni parámetros. Sirve el contrato combinado de los tres servicios.
-
-**Respuesta** · `200 OK` con [el archivo YAML](Docker/openapi.yaml) que empieza por `openapi: 3.0.3`.
-
-```bash
-curl --cacert .local/ca.crt -sS -i -X GET "https://localhost:7443/openapi.yaml"
-```
-
-</details>
-
-<a id="operacion-21"></a>
-<details>
-<summary><code>GET /swagger/index.html</code> &nbsp; <strong>Abrir Swagger conjunto</strong></summary>
-
-**`GET /swagger/index.html`** · [Nginx local](Docker/servicios.conf) · Pública en Compose.
-
-**Entrada** · Sin cuerpo ni parámetros. Entrega la interfaz conjunta en Compose.
-
-**Respuesta** · `200 OK` con HTML. El proxy reenvía la interfaz a Seguridad y sirve el contrato conjunto desde `/openapi.yaml`.
-
-```bash
-curl --cacert .local/ca.crt -sS -i -X GET "https://localhost:7443/swagger/index.html"
 ```
 
 </details>
@@ -1560,50 +1473,45 @@ dotnet test DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios_MS.slnx -c Release
 | Tarifas | Cálculo de flete y recargos, límites, respuestas HTTP y persistencia de parámetros. |
 | Admisión | Registro de guías, autorización, cliente de Tarifas, modelo PostgreSQL y separación de conexiones. |
 
-Las pruebas de integración emplean servidores de prueba y sustituciones de dependencias. Los ejemplos cURL permiten verificar el recorrido completo con PostgreSQL y los contenedores reales. Los manifiestos no incluyen un recolector de cobertura.
+Las pruebas de integración emplean servidores de prueba y sustituciones de dependencias. Los ejemplos cURL permiten verificar el recorrido completo con PostgreSQL y los tres servicios activos.
 
 <a id="despliegue"></a>
-## Despliegue y CI/CD
+## Despliegue en Render
 
-### Publicar los binarios
+Cada API se publica como un **Web Service** independiente. En Render, selecciona Docker, usa la carpeta del microservicio como raíz y contexto de compilación, y configura `/salud` como ruta de comprobación. Cada Dockerfile compila con `dotnet/sdk:10.0` y ejecuta la aplicación con `dotnet/aspnet:10.0`.
 
-```powershell
-dotnet publish DOTNET_Seguridad_MS/DOTNET_Seguridad.Api/DOTNET_Seguridad.Api.csproj -c Release -o .local/publicacion/DOTNET_Seguridad
-dotnet publish DOTNET_Tarifas_Envios_MS/DOTNET_Tarifas_Envios.Api/DOTNET_Tarifas_Envios.Api.csproj -c Release -o .local/publicacion/DOTNET_Tarifas_Envios
-dotnet publish DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/DOTNET_Admision_Envios.Api.csproj -c Release -o .local/publicacion/DOTNET_Admision_Envios
+| Servicio y estado | Carpeta raíz | Definición | Secret Files |
+|---|---|---|---|
+| [Seguridad](https://posta-seguridad.onrender.com/salud) | `DOTNET_Seguridad_MS` | [Dockerfile](DOTNET_Seguridad_MS/Dockerfile) | `appsettings.Local.json`, `jwt.pub`, `jwt.key` |
+| [Tarifas](https://posta-tarifas.onrender.com/salud) | `DOTNET_Tarifas_Envios_MS` | [Dockerfile](DOTNET_Tarifas_Envios_MS/Dockerfile) | `appsettings.Local.json`, `jwt.pub` |
+| [Admisión](https://posta-admision.onrender.com/salud) | `DOTNET_Admision_Envios_MS` | [Dockerfile](DOTNET_Admision_Envios_MS/Dockerfile) | `appsettings.Local.json`, `jwt.pub` |
+
+Cada contenedor recibe `--ArchivoPrivado /etc/secrets/appsettings.Local.json`. En **Secret Files**, carga el JSON **completo** de ese servicio y las claves de producción. Usa dos conexiones a PostgreSQL con los permisos de su esquema y ajusta los valores siguientes.
+
+| Propiedad | Valor en el despliegue de Posta |
+|---|---|
+| `OrigenPermitido` | `https://angular-admision-envios.vercel.app` |
+| `HttpsEnProxy` | `true`. Render termina HTTPS y se comunica con Kestrel por HTTP. |
+| `Kestrel:Endpoints:Http:Url` | `http://0.0.0.0:10000` |
+| `Jwt:ClavePublica` | `/etc/secrets/jwt.pub` en las tres API |
+| `Jwt:ClavePrivada` | `/etc/secrets/jwt.key` solo en Seguridad |
+| `Tarifas:Url` | `https://posta-tarifas.onrender.com/` en Admisión |
+| `Tarifas:TiempoEspera` | `00:01:30` en Admisión para permitir hasta 90 segundos de espera |
+
+En el JSON, cada segmento separado por `:` corresponde a un nivel de anidación. Por ejemplo, estas propiedades se agregan en la raíz del archivo de cada API.
+
+```json
+{
+  "HttpsEnProxy": true,
+  "Kestrel": {
+    "Endpoints": {
+      "Http": { "Url": "http://0.0.0.0:10000" }
+    }
+  }
+}
 ```
 
-Cada servicio también dispone de un Dockerfile de dos etapas. La imagen de compilación es `mcr.microsoft.com/dotnet/sdk:10.0` y la de ejecución es `mcr.microsoft.com/dotnet/aspnet:10.0`. El repositorio declara el entorno local en [compose.yaml](compose.yaml) y el [Blueprint de Render](render.yaml). No hay un pipeline de Azure DevOps ni un flujo de GitHub Actions versionados.
-
-### Servicios en Render
-
-Cada enlace de la portada consulta `GET /salud` y devuelve `Healthy` cuando la API responde. Tras un periodo de inactividad, el primer acceso puede tardar mientras Render inicia el servicio. Para probar el flujo completo, inicia sesión, cotiza un paquete y consulta el reporte de ventas.
-
-### Cómo crear otra instalación en Render
-
-1. Abre el [Blueprint de posta-backend](https://render.com/deploy?repo=https://github.com/JorgeQ12/posta-backend). El manifiesto declara `posta-datos` y tres servicios Docker, `posta-seguridad`, `posta-tarifas` y `posta-admision`. Cada servicio usa como raíz la carpeta de su microservicio.
-2. Obtén los hosts interno y externo de PostgreSQL, el origen HTTPS definitivo del frontend y la URL HTTPS de Tarifas. Para la preparación desde el equipo local, limita temporalmente el acceso externo a la IP de ese equipo.
-3. En PowerShell, con Docker y OpenSSL disponibles, ejecuta [PrepararRender.ps1](BaseDatos/PrepararRender.ps1). Escribe la clave de `posta_admin` cuando se solicite. Vuelve a cerrar el acceso externo a PostgreSQL al terminar.
-
-```powershell
-$interno = Read-Host "Host interno de PostgreSQL"
-$externo = Read-Host "Host externo de PostgreSQL"
-$origen = Read-Host "Origen HTTPS del frontend"
-$urlTarifas = Read-Host "URL HTTPS de Tarifas"
-.\BaseDatos\PrepararRender.ps1 -HostPostgres $interno -HostExterno $externo -OrigenPermitido $origen -UrlTarifas $urlTarifas
-```
-
-4. El proceso ejecuta [Inicializar.sql](BaseDatos/Inicializar.sql) con `posta_admin` y crea los tres esquemas y sus seis roles si faltan. En **Secret Files** carga los archivos de la carpeta de cada servicio. Conserva el nombre de cada archivo.
-
-   | Servicio | Carpeta privada | Archivos |
-   |---|---|---|
-   | Seguridad | `.local/render/seguridad` | `appsettings.Local.json`, `jwt.pub`, `jwt.key` |
-   | Tarifas | `.local/render/tarifas` | `appsettings.Local.json`, `jwt.pub` |
-   | Admisión | `.local/render/admision` | `appsettings.Local.json`, `jwt.pub` |
-
-   Guarda una copia privada de `.local/render` para reutilizar las claves. Si cambia el dominio, vuelve a ejecutar el comando con `-SoloArchivos` sobre esa carpeta y sustituye los JSON de Render. Despliega los servicios y comprueba `GET /salud` en las tres URL públicas.
-
-5. Configura el proxy del frontend con las rutas de Seguridad y Tarifas antes de la regla general de Admisión. Redirige `/api/v1/sesion` a Seguridad, `/api/v1/tarifas/vigente` y `/api/v1/envios/cotizacion` a Tarifas y el resto de `/api/v1/` a Admisión. Verifica el inicio de sesión, la cotización y el reporte desde el origen autorizado.
+El [cliente de Vercel](https://angular-admision-envios.vercel.app) distribuye las peticiones mediante [sus reglas de reescritura](https://github.com/JorgeQ12/Angular_Admision_Envios/blob/main/vercel.json). Para otra instalación, actualiza el origen permitido, la URL de Tarifas y los destinos de esas reglas. Comprueba que los tres enlaces de estado devuelvan `Healthy` y verifica una sesión y una cotización desde el cliente. Tras un periodo de inactividad, la primera respuesta puede tardar.
 
 <a id="dependencias"></a>
 
@@ -1649,15 +1557,16 @@ Inventario de referencias directas de los 20 proyectos. Las siglas **A**, **S** 
 
 | Síntoma | Qué revisar |
 |---|---|
-| Faltan claves o falla la conexión a PostgreSQL | Revisa `docker compose logs preparar` y las dos cadenas privadas de cada API. Si el volumen ya tiene datos, recupera las credenciales originales del respaldo. Comprueba el estado con `docker compose ps` y el arranque con `docker compose logs --tail 60 postgres`. Una base existente conserva sus usuarios y contraseñas. |
-| El navegador o cURL rechazan el certificado | Para Compose usa la CA de esta instalación con `--cacert .local/ca.crt`. Para los perfiles de .NET ejecuta `dotnet dev-certs https --trust`. |
-| `400` o `415` | Revisa el JSON, los tipos, los campos opcionales y el encabezado de contenido. Para la cotización interna envía una única credencial. |
-| `401` | Repite el inicio de sesión y conserva la cookie en las solicitudes siguientes. Comprueba la vigencia del token y la correspondencia de claves RSA. |
-| `403` | Revisa el permiso requerido y la coincidencia exacta de `Origin` con `OrigenPermitido`. La cuenta de consulta no registra ventas. |
-| `404` al reimprimir | Usa el número recibido en la respuesta `201` o consulta el reporte de esa misma base. |
-| `409` al confirmar | Muestra el precio nuevo y solicita aceptación antes de reenviar la venta. |
-| `422` | Contrasta volumen y valor declarado con la tarifa vigente. Con la carga inicial los máximos son 1,2 m³ y $1.500.000. |
-| `503` durante el registro | Comprueba la salud de Tarifas, el certificado y `Tarifas:Url`. Revisa `docker compose logs --tail 60 admision tarifas`. Las guías anteriores se pueden consultar sin cotizar otra vez. |
+| Falta un archivo al iniciar | Comprueba el nombre y la ubicación de `appsettings.Local.json` y las rutas PEM del servicio. En Render revisa sus Secret Files. |
+| Falla una migración o una consulta | Comprueba las dos cadenas, la conectividad y los [permisos del esquema](#configuracion). Revisa la salida de Visual Studio o los registros de Render. |
+| El navegador o cURL rechazan el certificado | Confía en el certificado de desarrollo de ASP.NET Core y verifica que el cliente utilice el almacén de certificados correspondiente. |
+| `400` o `415` | Revisa el JSON, los tipos y el encabezado de contenido. Para la cotización interna envía una única credencial. |
+| `401` | Repite el inicio de sesión y conserva la cookie. Comprueba el vencimiento del token y que las claves RSA correspondan al mismo par. |
+| `403` | Revisa el permiso requerido y la coincidencia de `Origin` con `OrigenPermitido`. La cuenta de consulta carece del permiso de registro. |
+| `404` al reimprimir | Usa el número recibido en la respuesta `201` o consulta el reporte. |
+| `409` al confirmar | Muestra el nuevo precio y solicita aceptación antes de reenviar la venta. |
+| `422` | Comprueba el volumen y el valor declarado contra la tarifa vigente. Los máximos iniciales son 1,2 m³ y $1.500.000. |
+| `503` durante el registro | Comprueba la salud de Tarifas, su certificado, `Tarifas:Url` y `Tarifas:TiempoEspera`. Las guías anteriores se pueden consultar sin volver a cotizar. |
 
 ## Contacto y soporte
 

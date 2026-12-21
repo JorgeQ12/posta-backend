@@ -4,7 +4,7 @@ internal static class DocumentacionApi
 {
     public static void UsarDocumentacionApi(this WebApplication app)
     {
-        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Docker"))
+        if (app.Environment.IsDevelopment())
         {
             app.UseSwaggerUI(opciones => opciones.SwaggerEndpoint("/openapi.yaml", "Seguridad"));
             app.MapGet("/openapi.yaml", () => Results.File(

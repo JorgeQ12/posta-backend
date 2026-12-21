@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Content Remove="appsettings.Local.json" />
+    <Content Update="appsettings*.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Aplicacion/DOTNET_Admision_Envios.Aplicacion.csproj" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Persistencia/DOTNET_Admision_Envios.Persistencia.csproj" />
     <ProjectReference Include="../DOTNET_Admision_Envios.Integracion/DOTNET_Admision_Envios.Integracion.csproj" />
