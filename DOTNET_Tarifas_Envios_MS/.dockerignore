@@ -8,6 +8,8 @@
 **/*.pem
 **/*.pfx
 **/.env
+**/Properties/launchSettings.json
+*.slnx
 Pruebas
 **/appsettings*.json
 !DOTNET_Tarifas_Envios.Api/appsettings.json
