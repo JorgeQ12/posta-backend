@@ -3,44 +3,114 @@ name: Desplegar Posta en AWS
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      servicio:
+        description: Microservicio que se publicará desde main
+        type: choice
+        required: true
+        options: [seguridad, admision, tarifas, todos]
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  produccion:
+  cambios:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      servicios: ${{ steps.seleccion.outputs.servicios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: seleccion
+        name: Seleccionar los microservicios afectados
+        env:
+          ANTES: ${{ github.event.before }}
+          MANUAL: ${{ inputs.servicio }}
+        shell: python
+        run: |
+          import json, os, subprocess
+
+          proyectos = {
+              "seguridad": "DOTNET_Seguridad_MS",
+              "admision": "DOTNET_Admision_Envios_MS",
+              "tarifas": "DOTNET_Tarifas_Envios_MS",
+          }
+          manual = os.environ["MANUAL"]
+          antes = os.environ["ANTES"]
+          if manual:
+              seleccion = list(proyectos) if manual == "todos" else [manual]
+          elif antes == "0" * 40:
+              seleccion = list(proyectos)
+          else:
+              archivos = subprocess.check_output([
+                  "git", "diff", "--name-only", "--no-renames", "-z", antes, os.environ["GITHUB_SHA"]
+              ]).decode().split("\0")
+              carpetas = {ruta.split("/")[0] for ruta in archivos}
+              seleccion = [s for s, carpeta in proyectos.items() if carpeta in carpetas]
+
+          matriz = [{"servicio": s, "carpeta": proyectos[s]} for s in seleccion]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as salida:
+              print("servicios=" + json.dumps(matriz), file=salida)
+
+  produccion:
+    needs: cambios
+    if: needs.cambios.outputs.servicios != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cambios.outputs.servicios) }}
+    name: Publicar ${{ matrix.servicio }}
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
+      SERVICIO: ${{ matrix.servicio }}
+      CARPETA: ${{ matrix.carpeta }}
       PIPELINE: posta-backend
       FUENTE: github/backend.zip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Empaquetar el commit
+      - name: Empaquetar solo el microservicio seleccionado
         run: |
-          git archive --format=zip -o "$RUNNER_TEMP/posta.zip" "$GITHUB_SHA" -- DOTNET_*_MS
+          test -s "$CARPETA/Dockerfile"
+          git archive --format=zip -o "$RUNNER_TEMP/posta.zip" "$GITHUB_SHA" -- "$CARPETA"
           echo "$GITHUB_SHA" > revision.txt
           zip -q "$RUNNER_TEMP/posta.zip" revision.txt
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: us-east-2
           role-to-assume: arn:aws:iam::034440994006:role/posta-github-backend
-          role-session-name: GitHub-backend-${{ github.run_id }}
+          role-session-name: GitHub-${{ matrix.servicio }}-${{ github.run_id }}
       - name: Iniciar CodePipeline con la versión de este commit
         run: |
           version=$(aws s3api put-object --bucket posta-entregas-034440994006-us-east-2 \
             --key "$FUENTE" --body "$RUNNER_TEMP/posta.zip" --query VersionId --output text)
           [[ -n "$version" && "$version" != None ]]
           id=$(aws codepipeline start-pipeline-execution --name "$PIPELINE" \
+            --variables "name=Servicio,value=$SERVICIO" \
             --source-revisions "actionName=Fuentes,revisionType=S3_OBJECT_VERSION_ID,revisionValue=$version" \
             --query pipelineExecutionId --output text)
-          echo "Ejecución de $PIPELINE $id"
+          echo "Ejecución de $PIPELINE para $SERVICIO $id"
+          # Una ejecución recién creada puede tardar en aparecer en la consulta.
+          limite=$((SECONDS + 90))
           while true; do
-            estado=$(aws codepipeline get-pipeline-execution --pipeline-name "$PIPELINE" \
-              --pipeline-execution-id "$id" --query pipelineExecution.status --output text)
+            if ! estado=$(aws codepipeline get-pipeline-execution --pipeline-name "$PIPELINE" \
+              --pipeline-execution-id "$id" --query pipelineExecution.status --output text 2>&1); then
+              if [[ "$estado" == *PipelineExecutionNotFoundException* && $SECONDS -lt $limite ]]; then
+                sleep 5
+                continue
+              fi
+              echo "$estado" >&2
+              exit 1
+            fi
             case "$estado" in
               Succeeded) echo "Publicado $GITHUB_SHA"; break ;;
               InProgress|Stopping) sleep 15 ;;
