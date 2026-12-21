@@ -14,6 +14,7 @@ Posta permite cotizar paquetes, registrar ventas y recuperar la guía y los dato
 | Para empezar | Dónde ir |
 |---|---|
 | Ejecutar el backend con Docker | [Inicio rápido](#inicio) · [Swagger local](https://localhost:7443/swagger/index.html) |
+| Comprobar los servicios en Render | [Seguridad](https://posta-seguridad.onrender.com/salud) · [Tarifas](https://posta-tarifas.onrender.com/salud) · [Admisión](https://posta-admision.onrender.com/salud) |
 | Entender una venta o un cambio de precio | [Diagramas de secuencia](#secuencias) · [Ejemplos HTTP](#api) |
 | Revisar la implementación | [Estructura del repositorio](#estructura) · [Frontend Angular](https://github.com/JorgeQ12/Angular_Admision_Envios) |
 
@@ -1574,9 +1575,13 @@ dotnet publish DOTNET_Admision_Envios_MS/DOTNET_Admision_Envios.Api/DOTNET_Admis
 
 Cada servicio también dispone de un Dockerfile de dos etapas. La imagen de compilación es `mcr.microsoft.com/dotnet/sdk:10.0` y la de ejecución es `mcr.microsoft.com/dotnet/aspnet:10.0`. El repositorio declara el entorno local en [compose.yaml](compose.yaml) y el [Blueprint de Render](render.yaml). No hay un pipeline de Azure DevOps ni un flujo de GitHub Actions versionados.
 
-### Preparar Render
+### Servicios en Render
 
-1. Abre el [Blueprint de posta-backend](https://render.com/deploy?repo=https://github.com/JorgeQ12/posta-backend). El manifiesto declara `posta-datos` y tres servicios Docker, `posta-seguridad`, `posta-tarifas` y `posta-admision`. Cada servicio usa como raíz la carpeta de su microservicio. El manifiesto describe la infraestructura y no acredita que esté desplegada.
+Cada enlace de la portada consulta `GET /salud` y devuelve `Healthy` cuando la API responde. Tras un periodo de inactividad, el primer acceso puede tardar mientras Render inicia el servicio. Para probar el flujo completo, inicia sesión, cotiza un paquete y consulta el reporte de ventas.
+
+### Cómo crear otra instalación en Render
+
+1. Abre el [Blueprint de posta-backend](https://render.com/deploy?repo=https://github.com/JorgeQ12/posta-backend). El manifiesto declara `posta-datos` y tres servicios Docker, `posta-seguridad`, `posta-tarifas` y `posta-admision`. Cada servicio usa como raíz la carpeta de su microservicio.
 2. Obtén los hosts interno y externo de PostgreSQL, el origen HTTPS definitivo del frontend y la URL HTTPS de Tarifas. Para la preparación desde el equipo local, limita temporalmente el acceso externo a la IP de ese equipo.
 3. En PowerShell, con Docker y OpenSSL disponibles, ejecuta [PrepararRender.ps1](BaseDatos/PrepararRender.ps1). Escribe la clave de `posta_admin` cuando se solicite. Vuelve a cerrar el acceso externo a PostgreSQL al terminar.
 
