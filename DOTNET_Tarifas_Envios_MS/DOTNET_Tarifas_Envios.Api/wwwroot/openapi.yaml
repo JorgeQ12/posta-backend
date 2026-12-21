@@ -27,6 +27,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tarifa'
               example:
+                idTarifa: 1
                 precioBase: 45000
                 kilosBase: 5
                 precioKiloExtra: 2000
@@ -53,6 +54,71 @@ paths:
           $ref: '#/components/responses/SesionInvalida'
         '403':
           $ref: '#/components/responses/SinPermiso'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+    put:
+      tags:
+      - Tarifas
+      operationId: ActualizarTarifaVigente
+      x-permiso: tarifas.editar
+      summary: Guardar una nueva versión de la tarifa y sus recargos
+      description: >-
+        Envía la tarifa completa con el idTarifa que recibiste al consultar la versión vigente.
+        El servicio guarda una nueva versión y conserva las anteriores. La respuesta incluye el
+        nuevo idTarifa. Si otra persona ya cambió la tarifa, vuelve a consultarla antes de guardar.
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uri
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Tarifa'
+            example:
+              idTarifa: 1
+              precioBase: 46000
+              kilosBase: 5
+              precioKiloExtra: 2000
+              volumenMaximo: 1.2
+              valorMaximo: 1500000
+              porcentajeIva: 0.19
+              recargos:
+              - desde: 0
+                hasta: 500000
+                tasa: 0.01
+              - desde: 500000
+                hasta: 1500000
+                tasa: 0.03
+      responses:
+        '200':
+          description: Nueva versión vigente con su identificador asignado y sus recargos ordenados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tarifa'
+        '400':
+          $ref: '#/components/responses/DatosInvalidos'
+        '401':
+          $ref: '#/components/responses/SesionInvalida'
+        '403':
+          $ref: '#/components/responses/OrigenInvalido'
+        '409':
+          description: La versión enviada ya no está vigente.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                title: La tarifa cambió
+                status: 409
+                detail: Consulta la tarifa vigente y revisa los cambios antes de guardar de nuevo.
+        '415':
+          $ref: '#/components/responses/FormatoNoAdmitido'
         '500':
           $ref: '#/components/responses/ErrorInterno'
   /api/v1/envios/cotizacion:
@@ -194,7 +260,9 @@ components:
   schemas:
     Tarifa:
       type: object
+      additionalProperties: false
       required:
+      - idTarifa
       - precioBase
       - kilosBase
       - precioKiloExtra
@@ -203,9 +271,13 @@ components:
       - porcentajeIva
       - recargos
       properties:
+        idTarifa:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Versión consultada en la solicitud de edición y versión vigente en la respuesta.
         precioBase:
-          type: number
-          minimum: 0
+          $ref: '#/components/schemas/Positivo'
         kilosBase:
           $ref: '#/components/schemas/Positivo'
         precioKiloExtra:
@@ -213,19 +285,27 @@ components:
           minimum: 0
         volumenMaximo:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           description: Volumen máximo en metros cúbicos.
         valorMaximo:
           type: number
+          minimum: 0
+          exclusiveMinimum: true
           description: Tope del valor declarado en COP.
         porcentajeIva:
           type: number
           minimum: 0
+          maximum: 1
         recargos:
           type: array
           minItems: 1
-          description: El valor declarado debe ser mayor que desde y menor o igual que hasta. La tasa se aplica al flete.
+          description: >-
+            Los rangos deben cubrir desde cero hasta valorMaximo sin vacíos ni cruces.
+            Cada rango excluye el límite inferior e incluye el superior. La tasa se aplica al flete.
           items:
             type: object
+            additionalProperties: false
             required:
             - desde
             - hasta
@@ -239,6 +319,7 @@ components:
               tasa:
                 type: number
                 minimum: 0
+                maximum: 1
     Positivo:
       type: number
       minimum: 0

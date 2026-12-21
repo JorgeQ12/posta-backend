@@ -17,7 +17,7 @@ public sealed class ConsultarTarifaVigenteManejador(IRepositorioLectura<Tarifa> 
 
         var tarifa = datos.ComoTarifa();
         return Resultado<ConsultarTarifaVigenteRespuesta>.Correcto(new ConsultarTarifaVigenteRespuesta(
-            tarifa.PrecioBase, tarifa.KilosBase, tarifa.PrecioKiloExtra, tarifa.VolumenMaximo,
+            tarifa.IdTarifa, tarifa.PrecioBase, tarifa.KilosBase, tarifa.PrecioKiloExtra, tarifa.VolumenMaximo,
             tarifa.ValorMaximo, tarifa.PorcentajeIva, datos.Recargos));
     }
 }

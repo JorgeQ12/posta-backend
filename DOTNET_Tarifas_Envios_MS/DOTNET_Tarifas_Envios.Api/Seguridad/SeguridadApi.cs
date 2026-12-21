@@ -18,7 +18,7 @@ public static class SeguridadApi
             throw new InvalidOperationException("Configura OrigenPermitido con el origen HTTPS de la aplicación.");
 
         servicios.AddCors(opciones => opciones.AddPolicy(OrigenNavegador, politica =>
-            politica.WithOrigins(origen).WithMethods("GET", "POST").WithHeaders("Content-Type").AllowCredentials()));
+            politica.WithOrigins(origen).WithMethods("GET", "POST", "PUT").WithHeaders("Content-Type").AllowCredentials()));
         servicios.AddHttpsRedirection(opciones => opciones.HttpsPort = uri.Port);
         servicios.AddAuthorization(opciones =>
         {
@@ -26,6 +26,9 @@ public static class SeguridadApi
             opciones.AddPolicy(Permisos.LeerTarifas, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireClaim("permiso", Permisos.LeerTarifas));
+            opciones.AddPolicy(Permisos.EditarTarifas, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireClaim("permiso", Permisos.EditarTarifas));
         });
 
         var jwt = configuracion.GetSection("Jwt").Get<OpcionesJwt>();
@@ -85,7 +88,7 @@ public static class SeguridadApi
                 return;
             }
 
-            if (HttpMethods.IsPost(solicitud.Method))
+            if (HttpMethods.IsPost(solicitud.Method) || HttpMethods.IsPut(solicitud.Method))
             {
                 if (!EsCotizacionInterna(solicitud) && !string.Equals(solicitud.Headers.Origin, origen, StringComparison.Ordinal))
                 {

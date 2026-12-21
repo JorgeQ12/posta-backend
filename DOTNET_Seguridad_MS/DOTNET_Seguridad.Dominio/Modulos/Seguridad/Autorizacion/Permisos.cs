@@ -9,7 +9,7 @@ public static class Permisos
     public static string[] Para(RolUsuario rol) => rol switch
     {
         RolUsuario.Consulta => [.. Lectura],
-        RolUsuario.Operador => [.. Lectura, "envios.registrar"],
+        RolUsuario.Operador => [.. Lectura, "envios.registrar", "tarifas.editar"],
         _ => throw new ArgumentOutOfRangeException(nameof(rol))
     };
 }

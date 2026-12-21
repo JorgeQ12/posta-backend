@@ -47,7 +47,7 @@ public class ValidacionesDeAcceso
         string[] lectura = ["envios.leer", "ventas.leer", "tarifas.leer"];
 
         Assert.Equal(lectura, Permisos.Para(RolUsuario.Consulta));
-        Assert.Equal([.. lectura, "envios.registrar"], Permisos.Para(RolUsuario.Operador));
+        Assert.Equal([.. lectura, "envios.registrar", "tarifas.editar"], Permisos.Para(RolUsuario.Operador));
     }
 
     [Fact]

@@ -64,7 +64,7 @@ public class SesionPruebas(ApiSeguridad api) : IClassFixture<ApiSeguridad>
         using var cliente = CrearCliente();
         var clave = rol == "Operador" ? api.Clave : api.ClaveConsulta;
         string[] permisos = rol == "Operador"
-            ? ["envios.leer", "ventas.leer", "tarifas.leer", "envios.registrar"]
+            ? ["envios.leer", "ventas.leer", "tarifas.leer", "envios.registrar", "tarifas.editar"]
             : ["envios.leer", "ventas.leer", "tarifas.leer"];
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync(Ruta)).StatusCode);

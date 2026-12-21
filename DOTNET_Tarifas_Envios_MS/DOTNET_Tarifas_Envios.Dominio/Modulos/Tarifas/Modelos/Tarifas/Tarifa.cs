@@ -23,27 +23,45 @@ public sealed class Tarifa
 
     public Tarifa(int idTarifa, decimal precioBase, decimal kilosBase, decimal precioKiloExtra,
         decimal volumenMaximo, decimal valorMaximo, decimal porcentajeIva, IEnumerable<Recargo>? recargos = null)
+        : this(precioBase, kilosBase, precioKiloExtra, volumenMaximo, valorMaximo, porcentajeIva)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idTarifa);
+        IdTarifa = idTarifa;
+        if (recargos is not null)
+        {
+            _recargos.AddRange(recargos);
+            ValidarRangos();
+        }
+    }
+
+    private Tarifa(decimal precioBase, decimal kilosBase, decimal precioKiloExtra,
+        decimal volumenMaximo, decimal valorMaximo, decimal porcentajeIva)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(precioBase);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(kilosBase);
         ArgumentOutOfRangeException.ThrowIfNegative(precioKiloExtra);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(volumenMaximo);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(valorMaximo);
         ArgumentOutOfRangeException.ThrowIfNegative(porcentajeIva);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(porcentajeIva, 1m);
 
-        IdTarifa = idTarifa;
         PrecioBase = precioBase;
         KilosBase = kilosBase;
         PrecioKiloExtra = precioKiloExtra;
         VolumenMaximo = volumenMaximo;
         ValorMaximo = valorMaximo;
         PorcentajeIva = porcentajeIva;
-        if (recargos is not null)
-        {
-            _recargos.AddRange(recargos);
-            ValidarRangos();
-        }
+    }
+
+    public static Tarifa CrearVersion(decimal precioBase, decimal kilosBase, decimal precioKiloExtra,
+        decimal volumenMaximo, decimal valorMaximo, decimal porcentajeIva,
+        IEnumerable<(decimal Desde, decimal Hasta, decimal Tasa)> recargos)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(precioBase);
+        var tarifa = new Tarifa(precioBase, kilosBase, precioKiloExtra, volumenMaximo, valorMaximo, porcentajeIva);
+        tarifa._recargos.AddRange(recargos.Select(r => new Recargo(r.Desde, r.Hasta, r.Tasa)));
+        tarifa.ValidarRangos();
+        return tarifa;
     }
 
     public Cotizacion Cotizar(DatosPaquete paquete)
@@ -81,8 +99,8 @@ public sealed class Tarifa
             anterior = rango.Hasta;
         }
 
-        if (anterior < ValorMaximo)
-            throw new InvalidOperationException("Los recargos no cubren todo el valor declarado permitido.");
+        if (anterior != ValorMaximo)
+            throw new InvalidOperationException("Los recargos deben terminar en el valor máximo permitido.");
     }
 
     private decimal ObtenerTasaRecargo(decimal valorDeclarado) =>

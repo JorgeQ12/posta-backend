@@ -150,12 +150,12 @@ components:
           description: Solo el rol Operador puede registrar envíos.
           items:
             type: string
-            enum: [envios.leer, ventas.leer, tarifas.leer, envios.registrar]
+            enum: [envios.leer, ventas.leer, tarifas.leer, envios.registrar, tarifas.editar]
       example:
         usuario: operador
         expiraEnUtc: '2026-12-20T19:00:00Z'
         rol: Operador
-        permisos: [envios.leer, ventas.leer, tarifas.leer, envios.registrar]
+        permisos: [envios.leer, ventas.leer, tarifas.leer, envios.registrar, tarifas.editar]
     Problema:
       type: object
       description: Respuesta ProblemDetails. La interfaz puede mostrar detail y, si existen, los mensajes por campo.

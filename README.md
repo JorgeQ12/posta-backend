@@ -724,10 +724,10 @@ La carga inicial crea las cuentas configuradas, la tarifa con cinco rangos, 32 c
 
 | Cuenta de ejemplo | Rol | Permisos |
 |---|---|---|
-| `operador` | `Operador` | `envios.leer`, `ventas.leer`, `tarifas.leer`, `envios.registrar` |
+| `operador` | `Operador` | `envios.leer`, `ventas.leer`, `tarifas.leer`, `envios.registrar`, `tarifas.editar` |
 | `consulta` | `Consulta` | `envios.leer`, `ventas.leer`, `tarifas.leer` |
 
-Seguridad guarda el hash de cada contraseña. El navegador conserva el JWT en la cookie `__Host-sesion` con `Path=/`, `Secure`, `HttpOnly` y `SameSite=Strict`. Las solicitudes POST y DELETE con el navegador validan `Origin`, incluido el inicio de sesión. Los POST requieren `Content-Type: application/json`. Las API rechazan propiedades JSON desconocidas.
+Seguridad guarda el hash de cada contraseña. El navegador conserva el JWT en la cookie `__Host-sesion` con `Path=/`, `Secure`, `HttpOnly` y `SameSite=Strict`. Las solicitudes POST, PUT y DELETE con el navegador validan `Origin`, incluido el inicio de sesión. Los POST y PUT requieren `Content-Type: application/json`. Las API rechazan propiedades JSON desconocidas.
 
 <a id="api"></a>
 
@@ -739,7 +739,7 @@ Las tres API utilizan Minimal APIs con Carter. Cada módulo registra sus rutas e
 
 Cada ruta enlaza con su ejemplo de uso. Despliega la operación para consultar el contrato completo y el comando de cURL.
 
-Hay nueve operaciones de negocio. Cada API también expone `/salud`. Los perfiles de desarrollo habilitan `/openapi.yaml` y `/swagger/index.html`. Admisión reutiliza la cotización de Tarifas al registrar una venta.
+Hay diez operaciones de negocio. Cada API también expone `/salud`. Los perfiles de desarrollo habilitan `/openapi.yaml` y `/swagger/index.html`. Admisión reutiliza la cotización de Tarifas al registrar una venta.
 
 | Método | Ruta | Servicio y responsable | Función | Autorización | Entrada | Respuesta |
 |---|---|---|---|---|---|---|
@@ -747,6 +747,7 @@ Hay nueve operaciones de negocio. Cada API también expone `/salud`. Los perfile
 | `GET` | [`/api/v1/sesion`](#operacion-2) | Seguridad · `SesionEndpoints` | Recupera usuario, vencimiento, rol y permisos. | Sesión válida | Sin cuerpo | `200` Sesión |
 | `GET` | [`/api/v1/ciudades`](#operacion-3) | Admisión · `CiudadEndpoints` | Lista las ciudades por nombre. | Sesión con `envios.leer` | Sin cuerpo | `200` Ciudades |
 | `GET` | [`/api/v1/tarifas/vigente`](#operacion-4) | Tarifas · `TarifaEndpoints` | Devuelve precios, límites, IVA y rangos de recargo. | Sesión con `tarifas.leer` | Sin cuerpo | `200` Tarifa |
+| `PUT` | [`/api/v1/tarifas/vigente`](#actualizar-tarifa) | Tarifas · `TarifaEndpoints` | Publica una versión con todos los recargos. | Sesión con `tarifas.editar` | Tarifa e identificador de origen | `200` Tarifa vigente |
 | `POST` | [`/api/v1/envios/cotizacion`](#operacion-5) | Tarifas · `EnvioEndpoints` | Calcula el precio sin registrar una guía. | Sesión con `tarifas.leer` | Paquete | `200` Cotización |
 | `POST` | [`/api/v1/envios`](#operacion-6) | Admisión · `EnvioEndpoints` | Revalida el cobro y asigna una guía al registrar la venta. | Sesión con `envios.registrar` | Personas, paquete y total | `201` Envío |
 | `GET` | [`/api/v1/envios/{numeroGuia}`](#operacion-7) | Admisión · `EnvioEndpoints` | Recupera los datos originales de la venta. | Sesión con `envios.leer` | Número en la ruta | `200` Envío |
@@ -777,7 +778,7 @@ printf '\n'
 
 Ejecuta las operaciones de negocio en orden, en la misma terminal. La primera guarda la cookie en `sesion.cookies`, archivo excluido de Git. Trátalo como una credencial. Los números de guía, fechas e importes son ilustrativos.
 
-Si prefieres Postman, importa los [contratos por servicio](#arquitectura) y conserva las cookies entre llamadas. En POST y DELETE envía `Origin` con el origen HTTPS de la API que recibe la petición, incluido su puerto.
+Si prefieres Postman, importa los [contratos por servicio](#arquitectura) y conserva las cookies entre llamadas. En POST, PUT y DELETE envía `Origin` con el origen HTTPS de la API que recibe la petición, incluido su puerto.
 
 </details>
 
@@ -811,7 +812,8 @@ Valida el hash de la contraseña y entrega la cookie de sesión. El ejemplo iden
     "envios.leer",
     "ventas.leer",
     "tarifas.leer",
-    "envios.registrar"
+    "envios.registrar",
+    "tarifas.editar"
   ]
 }
 ```
@@ -856,7 +858,8 @@ Recupera usuario, vencimiento, rol y permisos. La aplicación recupera la sesió
     "envios.leer",
     "ventas.leer",
     "tarifas.leer",
-    "envios.registrar"
+    "envios.registrar",
+    "tarifas.editar"
   ]
 }
 ```
@@ -948,6 +951,7 @@ Devuelve precios, límites, IVA y rangos de recargo. Cada rango excluye `desde` 
 
 ```json
 {
+  "idTarifa": 1,
   "precioBase": 45000,
   "kilosBase": 5,
   "precioKiloExtra": 2000,
@@ -990,6 +994,24 @@ Devuelve precios, límites, IVA y rangos de recargo. Cada rango excluye `desde` 
 curl -sS -X GET "https://localhost:62369/api/v1/tarifas/vigente" \
   -b sesion.cookies \
   -H "Accept: application/json"
+```
+
+</details>
+
+<a id="actualizar-tarifa"></a>
+<details>
+<summary><code>PUT /api/v1/tarifas/vigente</code> &nbsp; <strong>Actualizar la tarifa</strong></summary>
+
+El operador envía el objeto completo del GET con el `idTarifa` que recibió. Los porcentajes viajan como fracciones. Los tramos cubren de cero a `valorMaximo` sin cruces ni vacíos. Se guarda una nueva versión con todos sus recargos en una sola transacción.
+
+El servidor responde `200` con la nueva tarifa y su identificador. Las cotizaciones siguientes usan esa versión. Si otro operador publicó cambios durante la edición, el servidor responde `409`. Recarga la tarifa y revisa los valores antes de enviarlos otra vez. Un `403` indica que la cuenta carece del permiso `tarifas.editar` o que el origen no está permitido.
+
+Para actualizar precios en local, guarda el JSON del GET anterior en `tarifa.json`, conserva el identificador y edita los importes que quieras cambiar.
+
+```bash
+curl -sS -X PUT "https://localhost:62369/api/v1/tarifas/vigente" \
+  -H "Origin: https://localhost:62369" -H "Content-Type: application/json" \
+  -b sesion.cookies --data-binary @tarifa.json
 ```
 
 </details>

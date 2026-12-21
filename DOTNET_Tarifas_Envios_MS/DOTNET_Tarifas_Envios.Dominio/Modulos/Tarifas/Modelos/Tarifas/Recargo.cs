@@ -13,15 +13,21 @@ public sealed class Recargo
     private Recargo() { }
 
     public Recargo(int idTarifa, decimal desde, decimal hasta, decimal tasa, int idRecargo = 0)
+        : this(desde, hasta, tasa)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idTarifa);
         ArgumentOutOfRangeException.ThrowIfNegative(idRecargo);
+        IdTarifa = idTarifa;
+        IdRecargo = idRecargo;
+    }
+
+    internal Recargo(decimal desde, decimal hasta, decimal tasa)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(desde);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(hasta, desde);
         ArgumentOutOfRangeException.ThrowIfNegative(tasa);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(tasa, 1m);
 
-        IdTarifa = idTarifa;
-        IdRecargo = idRecargo;
         Desde = desde;
         Hasta = hasta;
         Tasa = tasa;
